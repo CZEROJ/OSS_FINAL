@@ -1,4 +1,4 @@
-﻿import { Context } from "./TodoContext";
+import { Context } from "./TodoContext";
 import { useStoredState } from "../useStoredState";
 
 const sampleTodos = [
@@ -12,7 +12,13 @@ export function ContextProvider({ children }) {
 
   function dispatch(action) {
     setTodos(previous => {
-      if (action.type === "ADD") return [...previous, action.payload];
+      if (action.type === "ADD") {
+        return [...previous, { completedAt: null, dueDate: null, estimatedTime: null, ...action.payload }];
+      }
+      if (action.type === "UPDATE") {
+        const { id, task, priority, dueDate, estimatedTime } = action.payload;
+        return previous.map(todo => todo.id === id ? { ...todo, task, priority, dueDate, estimatedTime } : todo);
+      }
       if (action.type === "DELETE") return previous.filter(todo => todo.id !== action.payload);
       if (action.type === "TOGGLE") return previous.map(todo => todo.id === action.payload ? {
         ...todo,

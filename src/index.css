@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   font-family: Arial, "Malgun Gothic", system-ui, sans-serif;
   font-size: 14px;
   color: #101d33;
@@ -109,6 +109,15 @@ nav a[aria-current=page] img { filter: brightness(0) invert(1); }
 .task-form { display: grid; gap: 12px; margin: 24px 0 16px; }
 .task-form > input, .modal input:not([type=checkbox]) { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; min-height: 46px; padding: 10px 16px; }
 .task-form > input::placeholder { color: var(--subtle); }
+.task-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 10px; }
+.task-details label { display: block; min-width: 0; color: var(--muted); }
+.task-details input { display: block; width: 100%; min-height: 38px; margin-top: 5px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.app.dark .task-details input[type=date] { color-scheme: dark; }
+.task-list .task-row { display: block; }
+.task-row-main { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.task-row .task-form { margin: 8px 0 12px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; }
+.task-edit { flex: none; padding: 7px 9px; font-size: 12px; }
+.task-edit-cancel { justify-self: end; }
 .priority-control, .analysis-banner { display: flex; align-items: center; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; gap: 10px; padding: 10px 14px; color: var(--muted); }
 .priority-control label, .priority-control small { white-space: nowrap; }
 .priority-control small { color: var(--subtle); }
