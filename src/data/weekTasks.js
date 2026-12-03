@@ -7,6 +7,28 @@ export function weekDates(today, offset = 0) {
   return Array.from({length:7}, (_,i) => new Date(monday + i * dayMs).toISOString().slice(0,10));
 }
 
+export function weekOffsetForDate(today, date) {
+  const monday = Date.parse(weekDates(today)[0]);
+  return Math.floor((Date.parse(date) - monday) / (7 * 86400000));
+}
+
+export function moveMonth(month, offset) {
+  const first = new Date(`${month}-01T00:00:00Z`);
+  first.setUTCMonth(first.getUTCMonth() + offset);
+  return first.toISOString().slice(0, 7);
+}
+
+export function monthDates(month) {
+  const first = new Date(`${month}-01T00:00:00Z`);
+  const next = Date.parse(`${moveMonth(month, 1)}-01`);
+  const count = (next - first.getTime()) / 86400000;
+  return {
+    firstColumn: (first.getUTCDay() + 6) % 7 + 1,
+    dates: Array.from({ length: count }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`),
+  };
+}
+
+
 export function weekTasks(todos, date) {
   return todos.filter(t => t.backlog && Array.isArray(t.parts)
     ? t.parts.some(p => p.date === date)

@@ -123,6 +123,7 @@ input, textarea, select { min-width: 0; }
 .workspace-heading h1 { margin:0; font:700 clamp(26px,3vw,42px)/1.2 var(--font-ui); letter-spacing:.05em; text-transform:uppercase; }
 .workspace-heading:not(:has(+ .weekly-sheet)) { margin-bottom:var(--space-6); }
 .todo-view-picker { position:absolute; inset:0 0 auto auto; }
+.planner-view .todo-view-picker { inset-block-start: calc(var(--page-heading-gap) / -2); }
 .app:not(.dark) .todo-workspace { background: #f5f5f5; }
 .planner-view { padding-block: var(--page-heading-gap) 56px; font-size: 15px; line-height: 1.55; }
 .view-heading { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); margin-bottom: var(--space-6); }
@@ -244,6 +245,7 @@ input, textarea, select { min-width: 0; }
 .table-wrap td small { display: block; color: var(--muted); margin-top: var(--space-1); }
 .exam-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); overflow-wrap: anywhere; }
 .bookmark { flex: none; width: var(--exam-bookmark-width, 44px); height: 44px; color: var(--accent); font-size: 22px; border-radius: 8px; }
+.exams-table .bookmark[aria-pressed=true] { color: #FACC15; }
 .bookmark:hover { background: var(--soft); }
 .schedule-date { display: grid; gap: var(--space-1); font-size: 13px; font-variant-numeric: tabular-nums; }
 .schedule-date-heading { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }

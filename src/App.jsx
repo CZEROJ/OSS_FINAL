@@ -116,7 +116,7 @@ function Workspace() {
           </div>}
           <h1 lang="en">{section === "todo" ? (daily ? "Today" : "TO DO LIST") : pages.find(([key]) => key === section)[1]}</h1>
           </div>
-          {page === "dashboard" && <Dashboard today={today} dates={dates} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
+          {page === "dashboard" && <Dashboard today={today} dates={dates} week={week} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
           {page === "home" && <TaskWorkspace saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />}
           {section === "todo" && <WeekAssistant agent={weekAgent} />}
           {page === "calendar" && <Calendar key={hash} initialDate={query.get("date")} add={add} events={events} setEvents={setEvents} />}
