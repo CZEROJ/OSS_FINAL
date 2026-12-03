@@ -28,11 +28,10 @@ export function Exams({ events, setEvents }) {
     }
     periods.set(id, period);
   }
-  const official = Array.from(periods.values(), period => ({
+  const all = Array.from(periods.values(), period => ({
     ...period, date: period.end || period.start, deadline: !!period.end,
     kind: period.start && period.end ? "접수 기간" : period.end ? "접수 마감" : "접수 시작",
   }));
-  const all = official.filter(exam => !exam.date || exam.date >= today);
   const idsFor = exam => [exam.id, exam.id + "-start", exam.id + "-end"];
   const isFavorite = exam => idsFor(exam).some(id => favorites.includes(id));
   const interest = all.filter(isFavorite);
@@ -71,7 +70,7 @@ export function Exams({ events, setEvents }) {
             <td><a className="soft" href={`#calendar?date=${exam.date}`}>Open Calendar</a></td>
           </tr>)}</tbody>
       </table>
-      <footer><span>{shown.length ? `총 ${shown.length}건 · 관심 ${interest.length}건` : status === "success" ? (all.length ? "조건에 맞는 일정이 없습니다." : "예정된 접수 일정이 없습니다.") : ""}</span></footer>
+      <footer><span>{shown.length ? `총 ${shown.length}건 · 관심 ${interest.length}건` : status === "success" ? (all.length ? "조건에 맞는 일정이 없습니다." : "접수 일정이 없습니다.") : ""}</span></footer>
     </div>
     {pageCount > 1 && <nav className="exam-pagination" aria-label="자격증 일정 페이지">
       <button className="page-arrow" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</button>

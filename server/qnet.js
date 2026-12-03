@@ -30,7 +30,7 @@ const phases = [
   ['practical-registration', '실기 원서접수', 'pracregstartdt', 'pracregenddt'],
 ];
 
-export function parseSchedule(xml, jmCd, sourceYear, today = "") {
+export function parseSchedule(xml, jmCd, sourceYear) {
   if (XMLValidator.validate(xml) !== true)
     throw new QnetError('Q-Net에서 올바른 XML 응답을 받지 못했습니다.');
   const parsed =
@@ -56,7 +56,7 @@ export function parseSchedule(xml, jmCd, sourceYear, today = "") {
       const start = dateValue(item[startField]);
       if (!start) continue;
       const end = dateValue(item[endField]) ?? start;
-      if (end < start || end < today) continue;
+      if (end < start) continue;
       const id = `qnet-${jmCd}-${sourceYear}-${encodeURIComponent(round)}-${
           phase}-${start}`;
       events.set(id, {
@@ -116,7 +116,7 @@ export async function getQnetSchedule(
     jmCd,
     name: qualifications[jmCd],
     year,
-    events: parseSchedule(xml, jmCd, year, new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(now)),
+    events: parseSchedule(xml, jmCd, year),
     fetchedAt: now.toISOString()
   };
 }
