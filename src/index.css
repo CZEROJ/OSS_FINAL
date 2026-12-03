@@ -243,13 +243,29 @@ input, textarea, select { min-width: 0; }
 .table-wrap th:last-child { width: 25%; border-top-right-radius: var(--radius); }
 .table-wrap td small { display: block; color: var(--muted); margin-top: var(--space-1); }
 .exam-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); overflow-wrap: anywhere; }
-.bookmark { flex: none; width: 44px; height: 44px; color: var(--accent); font-size: 22px; border-radius: 8px; }
+.bookmark { flex: none; width: var(--exam-bookmark-width, 44px); height: 44px; color: var(--accent); font-size: 22px; border-radius: 8px; }
 .bookmark:hover { background: var(--soft); }
-.schedule-date { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); font-size: 13px; font-variant-numeric: tabular-nums; }
-.schedule-date > :first-child { flex-basis: 100%; }
+.schedule-date { display: grid; gap: var(--space-1); font-size: 13px; font-variant-numeric: tabular-nums; }
+.schedule-date-heading { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
 .deadline-label { color: var(--deadline); font-weight: 750; }
 .table-wrap td:last-child > * { margin: 2px; }
 .table-wrap footer { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); color: var(--muted); font-size: 13px; }
+
+.exams-table-scroll { max-width: 100%; overflow-x: auto; border-radius: var(--radius) var(--radius) 0 0; }
+.table-wrap.exams-table table { --exam-bookmark-width: 44px; table-layout: auto; }
+.exams-table th, .exams-table td { padding-inline: clamp(5px, .6vw, 8px); }
+.exams-table :is(th, td):nth-child(n+2):nth-child(-n+4) { padding-inline: clamp(1px, .6vw - 5px, 3px); }
+.exams-table :is(th, td):first-child { padding-inline: var(--space-2) calc(var(--space-3) + 2px); }
+.exams-table :is(th, td):last-child { padding-inline-end: var(--space-2); }
+.table-wrap.exams-table th:first-child { width: auto; padding-inline-start: calc(var(--exam-bookmark-width) + 2 * var(--space-2)); }
+.table-wrap.exams-table th:nth-child(2),
+.table-wrap.exams-table th:nth-child(3) { width: 17%; }
+.table-wrap.exams-table th:nth-child(4) { width: 15%; }
+.table-wrap.exams-table th:last-child { width: 14%; }
+.exams-table .exam-name { flex-direction: row; align-items: center; justify-content: flex-start; gap: var(--space-2); }
+.exams-table .exam-name h3 { white-space: nowrap; }
+.exams-table time { white-space: nowrap; }
+.exam-date-range { font-size: 13px; font-variant-numeric: tabular-nums; }
 
 .matched-tasks { list-style: none; padding: 0; margin: 0; }
 .thread { text-align: left; min-height: 44px; padding: 6px var(--space-2); border-radius: 8px; overflow-wrap: anywhere; }

@@ -26,9 +26,18 @@ function dateValue(value) {
 }
 
 const phases = [
-  ['written-registration', '필기 원서접수', 'docregstartdt', 'docregenddt'],
-  ['practical-registration', '실기 원서접수', 'pracregstartdt', 'pracregenddt'],
+  ['written-registration', '필기 원서접수', 'docregstartdt', 'docregenddt',
+   'docexamstartdt', 'docexamenddt', 'docpassdt'],
+  ['practical-registration', '실기 원서접수', 'pracregstartdt', 'pracregenddt',
+   'pracexamstartdt', 'pracexamenddt', 'pracpassstartdt', 'pracpassenddt'],
 ];
+
+function scheduleDates(startValue, endValue) {
+  const start = dateValue(startValue);
+  const end = dateValue(endValue);
+  if ((!start && !end) || (start && end && end < start)) return undefined;
+  return { start, end };
+}
 
 export function parseSchedule(xml, jmCd, sourceYear) {
   if (XMLValidator.validate(xml) !== true)
@@ -52,7 +61,8 @@ export function parseSchedule(xml, jmCd, sourceYear) {
         ([key, value]) => [key.toLowerCase(), value]));
     const round = String(item.implplannm ?? item.description ?? '정기시험');
     const name = String(item.jmfldnm ?? item.jmfldmm ?? qualifications[jmCd]);
-    for (const [phase, label, startField, endField] of phases) {
+    for (const [phase, label, startField, endField, examStart, examEnd,
+      resultStart, resultEnd] of phases) {
       const start = dateValue(item[startField]);
       if (!start) continue;
       const end = dateValue(item[endField]) ?? start;
@@ -69,6 +79,8 @@ export function parseSchedule(xml, jmCd, sourceYear) {
         jmCd,
         sourceYear,
         phase,
+        examDates: scheduleDates(item[examStart], item[examEnd]),
+        resultDates: scheduleDates(item[resultStart], item[resultEnd]),
         detail: `Q-Net 공식 일정 · ${start}${
             end !== start ?
                 ` ~ ${end}` :
