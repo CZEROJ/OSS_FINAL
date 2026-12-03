@@ -1,33 +1,29 @@
 import { Context } from "./TodoContext";
 import { useStoredState } from "../useStoredState";
-
-const sampleTodos = [
-  { id: 1, task: "컴퓨터구조 과제 제출", priority: 90, isCompleted: false },
-  { id: 2, task: "React 팀 프로젝트 진행", priority: 75, isCompleted: false },
-  { id: 3, task: "운동 30분", priority: 50, isCompleted: false },
-];
+import { reduceTodos } from "../../data/todoReducer";
+import { useRef } from "react";
 
 export function ContextProvider({ children }) {
-  const [todos, setTodos] = useStoredState("planner-todos", sampleTodos);
+  const [todos, setTodos] = useStoredState("planner-todos", []);
+  const [blocks, setBlocks] = useStoredState("planner-day-blocks", []);
+  const currentTodos = useRef(todos);
 
-  function dispatch(action) {
-    setTodos(previous => {
-      if (action.type === "ADD") {
-        return [...previous, { completedAt: null, dueDate: null, estimatedTime: null, ...action.payload }];
-      }
-      if (action.type === "UPDATE") {
-        const { id, task, priority, dueDate, estimatedTime } = action.payload;
-        return previous.map(todo => todo.id === id ? { ...todo, task, priority, dueDate, estimatedTime } : todo);
-      }
-      if (action.type === "DELETE") return previous.filter(todo => todo.id !== action.payload);
-      if (action.type === "TOGGLE") return previous.map(todo => todo.id === action.payload ? {
-        ...todo,
-        isCompleted: !todo.isCompleted,
-        completedAt: todo.isCompleted ? null : new Date().toISOString(),
-      } : todo);
-      return previous;
-    });
+  function commitTodos(expected, next, deletions = []) {
+    if (currentTodos.current !== expected) return false;
+    currentTodos.current = next;
+    setTodos(next);
+    if (deletions.length) {
+      setBlocks(previous => previous.filter(block => !deletions.some(({ id, day }) =>
+        String(block.task) === String(id) && (!day || day === block.day))));
+    }
+    return true;
   }
 
-  return <Context.Provider value={{ todos, dispatch }}>{children}</Context.Provider>;
+  function dispatch(action) {
+    const previous = currentTodos.current;
+    const removed = action.type === "DELETE" ? [{ id: action.payload, day: action.day }] : [];
+    commitTodos(previous, reduceTodos(previous, action), removed);
+  }
+
+  return <Context.Provider value={{ todos, dispatch, blocks, setBlocks, commitTodos }}>{children}</Context.Provider>;
 }

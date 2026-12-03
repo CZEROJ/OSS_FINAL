@@ -1,75 +1,136 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { weekDates, weekTaskTitle } from "./data/weekTasks";
+import { TodoTerminal } from "./components/TodoTerminal";
+import { useWeekAgent } from "./components/useWeekAgent";
+import { WeekAssistant } from "./components/WeekAssistant";
+import { SidebarClock } from "./components/SidebarClock";
+import { GithubGrass } from "./components/GithubGrass";
+import { Context } from "./components/context/TodoContext";
+import { useContext } from "react";
 import { ContextProvider } from "./components/context/context";
-import { TodoPlanner } from "./components/TodoPlanner";
-import { Calendar, Exams, Chat, Stats } from "./components/Views";
+import { Dashboard } from "./components/Dashboard";
+import { TaskWorkspace } from "./components/TaskWorkspace";
+import { Calendar, Exams, Stats } from "./components/Views";
 import { Icon } from "./components/ui";
 import { useStoredState } from "./components/useStoredState";
+import { dateKey, todoDate } from "./data/planner";
 
 const pages = [
-  ["dashboard", "대시보드"], ["tasks", "할 일 관리"], ["calendar", "캘린더"],
-  ["exams", "자격증 일정"], ["chat", "AI 추천"], ["stats", "통계"],
+  ["todo", "Todo", 2], ["calendar", "Calendar", 3],
+  ["exams", "Certification Schedule", 4], ["stats", "Statistics", 6],
 ];
 
-function currentPage() {
-  const hash = window.location.hash.slice(1);
-  return pages.some(([key]) => key === hash) ? hash : "dashboard";
+export default function App() {
+  return <ContextProvider><Workspace /></ContextProvider>;
 }
 
-export default function App() {
-  const [page, setPage] = useState(currentPage);
-  const [dark, setDark] = useStoredState("planner-theme", false);
-  const [settings, setSettings] = useState(false);
+function Workspace() {
+  const { todos, dispatch, blocks, setBlocks } = useContext(Context);
+  const [filter, setFilter] = useState("All");
+  const [today, setToday] = useState(() => dateKey(new Date()));
+  const todaysTodos = todos.flatMap(todo => {
+    if (!todo.backlog) return todoDate(todo) === today ? [todo] : [];
+    const parts = (todo.parts || []).filter(p => p.date === today);
+    return parts.length ? [{ ...todo, task: weekTaskTitle(todo, today), day: today, minutes: parts.reduce((n,p) => n + p.minutes, 0), isCompleted: parts.every(p => p.done) }] : [];
+  });
+  useEffect(() => {
+    let timer;
+    function refresh() {
+      const now = new Date();
+      const day = dateKey(now);
+      setToday(day);
+      clearTimeout(timer);
+      const nextMidnight = Date.parse(day + "T00:00:00+09:00") + 86400000;
+      timer = setTimeout(refresh, nextMidnight - now.getTime());
+    }
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  function add(task, { first = false, ...fields } = {}) {
+    dispatch({ type: "ADD", first, payload: { ...fields, id: crypto.randomUUID(), task, priority: 85, isCompleted: false } });
+    if (filter === "Completed") setFilter("Active");
+  }
+  const [hash, setHash] = useState(() => window.location.hash);
+  const [route, search] = hash.slice(1).split("?");
+  const query = new URLSearchParams(search);
+  const section = pages.some(([key]) => key === route) ? route : "todo";
+  const daily = section === "todo" && (route === "home" || query.get("view") === "today");
+  const [week,setWeek] = useState(0);
+  const dates = weekDates(today, daily ? 0 : week);
+  const weekAgent = useWeekAgent(dates, today);
+  const page = section === "todo" ? (daily ? "home" : "dashboard") : section;
+  const [dark, setDark] = useStoredState("planner-theme", true);
   const [events, setEvents] = useStoredState("planner-events", []);
-  const dashboard = page === "dashboard" || page === "tasks";
+  const settings = useRef(null);
+  const [githubLogin, setGithubLogin] = useStoredState("planner-github-login", "CZEROJ");
 
   useEffect(() => {
-    const update = () => setPage(currentPage());
+    const update = () => {
+      setHash(window.location.hash);
+      window.scrollTo(0, 0);
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
 
-  function navigate(key) {
-    window.location.hash = key;
-    setPage(key);
-  }
-
   return (
-    <ContextProvider>
-      <div className={`app ${dark ? "dark" : ""} ${dashboard ? "dashboard" : ""} ${page === "chat" ? "chat-page" : ""}`}>
+      <div className={`app ${dark ? "dark" : ""}`}>
         <header className="topbar">
-          <a href="#dashboard" onClick={() => navigate("dashboard")} className="brand">{!dashboard && <Icon name="cal-7" />}Todo Planner</a>
+          <a href="#home" className="brand" aria-label="Twodolist Today">
+            <span>Two<span className="brand-do">do</span><span className="brand-list">list</span></span>
+          </a>
           <div className="header-actions">
-            <button className="theme" role="switch" aria-checked={dark} onClick={() => setDark(!dark)}>
-              <Icon name="todo-0" /> 다크 모드 <span className="switch" />
+            <TodoTerminal agent={weekAgent} dark={dark} setDark={setDark} page={page} pages={pages} todos={page === "home" ? todaysTodos : todos} add={add} dispatch={action => dispatch({ ...action, day: page === "home" ? todaysTodos.find(t => t.id === action.payload)?.day : undefined })} setFilter={setFilter} />
+            <button className="theme" role="switch" aria-label="다크 모드" title={dark ? "라이트 모드로 전환" : "다크 모드로 전환"} aria-checked={dark} onClick={() => setDark(previous => !previous)}>
+              <span className="theme-track" aria-hidden="true"><span className="theme-thumb">{dark ? "☾" : "☀"}</span></span>
             </button>
-            {!dashboard && <button className="profile" aria-label="설정" onClick={() => setSettings(true)}><Icon name="cal-9" /></button>}
+            <button className="settings-button" aria-label="설정" title="설정" aria-haspopup="dialog" onClick={() => settings.current.showModal()}><Icon name="todo-7" /></button>
+            <a className="profile-link" href={`https://github.com/${encodeURIComponent(githubLogin)}`} target="_blank" rel="noreferrer"
+              aria-label={`@${githubLogin} GitHub 프로필 열기 (새 탭)`} title={`@${githubLogin} GitHub 프로필`}>
+              <span aria-hidden="true">{githubLogin.slice(0, 1).toUpperCase()}</span>
+            </a>
           </div>
         </header>
         <aside className="sidebar">
-          {page === "chat" && <a className="chat-brand brand" href="#dashboard"><Icon name="chat-14" />Todo Planner</a>}
-          <div className="midterm"><span>● 중간고사</span> <b>D-14</b></div>
           <nav aria-label="주 메뉴">
-            {pages.map(([key, label], i) => <a key={key} href={`#${key}`} onClick={() => navigate(key)} aria-current={page === key ? "page" : undefined}>
-              <Icon name={`todo-${i + 1}`} />{label}
+            {pages.map(([key, label, icon]) => <a key={key} href={`#${key}`} aria-current={section === key ? "page" : undefined}>
+              <Icon name={`todo-${icon}`} />{key === "exams" ? "Certification" : label}
             </a>)}
           </nav>
-          <button className="settings-link" onClick={() => setSettings(true)}><Icon name="todo-7" /> 설정</button>
+          <SidebarClock />
+          <GithubGrass key={githubLogin} login={githubLogin} today={today} />
         </aside>
-        <main className="workspace">
-          {dashboard && <TodoPlanner />}
-          {page === "calendar" && <Calendar events={events} setEvents={setEvents} />}
-          {page === "exams" && <Exams setEvents={setEvents} />}
-          {page === "chat" && <Chat />}
-          {page === "stats" && <Stats navigate={navigate} />}
+        <main className={page === "home" ? "workspace todo-workspace" : "workspace planner-view"}>
+          <div className="workspace-heading">
+          {section === "todo" && <div className="todo-view-picker">
+            <button className="calendar-view-toggle" type="button" role="switch" aria-label="오늘 보기" aria-checked={daily}
+              onClick={() => { window.location.hash = daily ? "todo" : "todo?view=today"; }}>
+              <span aria-hidden="true">주간</span><span aria-hidden="true">오늘</span>
+            </button>
+          </div>}
+          <h1 lang="en">{section === "todo" ? (daily ? "Today" : "TO DO LIST") : pages.find(([key]) => key === section)[1]}</h1>
+          </div>
+          {page === "dashboard" && <Dashboard today={today} dates={dates} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
+          {page === "home" && <TaskWorkspace saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />}
+          {section === "todo" && <WeekAssistant agent={weekAgent} />}
+          {page === "calendar" && <Calendar key={hash} initialDate={query.get("date")} add={add} events={events} setEvents={setEvents} />}
+          {page === "exams" && <Exams events={events} setEvents={setEvents} />}
+          {page === "stats" && <Stats />}
         </main>
-        {settings && <div className="modal-backdrop" onClick={() => setSettings(false)}>
-          <section className="card modal" role="dialog" aria-modal="true" aria-label="설정" onClick={event => event.stopPropagation()}>
-            <h2>설정</h2>
+        <dialog className="planner-dialog" ref={settings} aria-labelledby="settings-heading">
+          <form method="dialog" className="modal" onSubmit={e => setGithubLogin(e.currentTarget.elements.githubLogin.value.trim())}>
+            <h2 id="settings-heading">설정</h2>
+            <label>GitHub 사용자명<input name="githubLogin" defaultValue={githubLogin} required maxLength={39} pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]{0,37}[a-zA-Z0-9])?" /></label>
             <label><input type="checkbox" checked={dark} onChange={event => setDark(event.target.checked)} /> 다크 모드</label>
-            <button className="primary" onClick={() => setSettings(false)}>닫기</button>
-          </section>
-        </div>}
+            <button className="primary">닫기</button>
+          </form>
+        </dialog>
       </div>
-    </ContextProvider>
   );
 }
