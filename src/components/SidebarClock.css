@@ -1,0 +1,11 @@
+.sidebar-clock {
+  margin: 26px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.sidebar-clock svg { display: block; width: min(100%, 126px); margin: auto; }
+@media (max-width: 760px) {
+  .sidebar-clock { display: none; }
+}
+.sidebar-clock time { display: block; margin-top: 8px; color: var(--muted); font: 500 16px/1.4 var(--font-ui); font-variant-numeric: tabular-nums; }
