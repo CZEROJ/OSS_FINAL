@@ -42,16 +42,19 @@ test("일정 없음, 인증 오류, 잘못된 날짜를 구분한다", () => {
   assert.throws(() => parseSchedule('<response><header><resultCode>30</resultCode></header></response>', "1320", 2026), /코드 30/);
   assert.throws(() => parseSchedule('<html>login</html>', "1320", 2026), /거절/);
   assert.equal(parseSchedule(xml.replace('20260112', '20260230'), "1320", 2026).length, 0);
+  assert.equal(parseSchedule(xml.replace('20260115', '20260111'), "1320", 2026).length, 0);
 });
 
 test("키를 이중 인코딩하지 않으며 응답에는 키를 포함하지 않는다", async () => {
-  const result = await getQnetSchedule({ jmCd: "1320", serviceKey: "example%2Bkey%3D", now: new Date("2026-01-01T00:00:00Z"), fetchImpl: async url => {
+  const result = await getQnetSchedule({ jmCd: "1320", serviceKey: "example%2Bkey%3D", now: new Date("2026-12-03T00:00:00Z"), fetchImpl: async url => {
     assert.equal(url.searchParams.get("serviceKey"), "example+key=");
     assert.equal(url.searchParams.get("jmCd"), "1320");
     return new Response(xml);
   } });
   assert.equal(JSON.stringify(result).includes("example"), false);
-  assert.equal(result.events.length, 2);
+  assert.deepEqual(result.events.map(event => event.date), ["2026-01-12", "2026-01-15"]);
+  assert.ok(eventOnDate(result.events[0], "2026-01-12"));
+  assert.ok(eventOnDate(result.events[1], "2026-01-15"));
 });
 
 test("저장된 예전 기간 일정도 재조회 없이 시작·마감 알림으로 변환한다", () => {

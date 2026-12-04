@@ -1,11 +1,12 @@
 import { useContext, useRef, useState } from "react";
 import { Context } from "./context/TodoContext";
-import { weekTasks, weekTaskTitle } from "../data/weekTasks";
+import { weekOffsetForDate, weekTasks, weekTaskTitle } from "../data/weekTasks";
+import { weekLabel } from "../data/stats";
+import { WeekDatePicker } from "./WeekDatePicker";
 import { WeekMoveSheet } from "./WeekMoveSheet";
 import "./Dashboard.css";
 
 const weekdays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-const koreanDays = ["월", "화", "수", "목", "금", "토", "일"];
 const shortDate = date => date.slice(5).replace("-", ".");
 
 function WeekTask({ todo, day, checked, dispatch, dates, date, rows, index, transfer, onHover, insertBefore }) {
@@ -86,13 +87,18 @@ function WeekTask({ todo, day, checked, dispatch, dates, date, rows, index, tran
   </div>;
 }
 
-export function Dashboard({ today, dates, setWeek, agentChanges }) {
+export function Dashboard({ today, dates, week, setWeek, agentChanges }) {
   const { todos, dispatch } = useContext(Context);
   const [weekday, setWeekday] = useState(() => (new Date(today).getUTCDay() + 6) % 7);
   const [title, setTitle] = useState("");
   const [hover, setHover] = useState(null);
   function transfer(id, from, to, before, copy) {
     dispatch({ type: "TRANSFER_WEEK_TASK", id, from, to, before, copyId: copy ? crypto.randomUUID() : undefined });
+  }
+
+  function chooseDate(date) {
+    setWeek(weekOffsetForDate(today, date));
+    setWeekday((new Date(date).getUTCDay() + 6) % 7);
   }
 
   function add(event) {
@@ -106,7 +112,7 @@ export function Dashboard({ today, dates, setWeek, agentChanges }) {
   return <WeekMoveSheet todos={todos} week={dates[0]} changes={agentChanges}>
     <nav className="week-switch" aria-label="주 선택">
       <button aria-label="이전 주" onClick={() => setWeek(w => w - 1)}>‹</button>
-      <span>{dates[0].slice(0, 4)} · {shortDate(dates[0])} – {shortDate(dates[6])}</span>
+      <span className="week-switch-period" aria-live="polite"><strong>{weekLabel(week)}</strong><span>{dates[0].slice(0, 4)} · {shortDate(dates[0])} – {shortDate(dates[6])}</span></span>
       <button aria-label="다음 주" onClick={() => setWeek(w => w + 1)}>›</button>
     </nav>
     <div className="week-grid">
@@ -114,24 +120,13 @@ export function Dashboard({ today, dates, setWeek, agentChanges }) {
         <h2><label htmlFor="weekly-task-title">할 일 입력</label></h2>
         <input id="weekly-task-title" name="task" placeholder="어떤 일을 할까요?" value={title} onChange={e => setTitle(e.target.value)} required />
         <div className="weekly-entry-actions">
-        <label className="weekly-date-icon" title={dates[weekday] + " · " + koreanDays[weekday] + "요일"}>
-          <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32">
-            <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-              <rect x="4" y="6" width="24" height="23" rx="4" />
-              <path d="M10 3.5v5M22 3.5v5M4 12h24" />
-            </g>
-            <text x="16" y="25" textAnchor="middle" fill="currentColor" fontSize="13" fontWeight="700">{Number(dates[weekday].slice(-2))}</text>
-          </svg>
-          <select aria-label="할 일 날짜 선택" value={weekday} onChange={e => setWeekday(Number(e.target.value))}>
-            {dates.map((date, i) => <option key={date} value={i}>{koreanDays[i]}요일 · {shortDate(date)}</option>)}
-          </select>
-        </label>
+          <WeekDatePicker today={today} value={dates[weekday]} onSelect={chooseDate} />
         <button className="primary" disabled={!title.trim()}>추가</button>
         </div>
       </form>
       {dates.map((date, i) => <section className="week-day" key={date} aria-label={date + " 할 일"}
         data-date={date} data-drag-over={hover?.to === date}>
-        <h2><span aria-current={date === today ? "date" : undefined}>{weekdays[i]}</span><time dateTime={date}>{shortDate(date)}</time></h2>
+        <h2><span className="week-day-label"><span aria-current={date === today ? "date" : undefined}>{weekdays[i]}</span>{date === today && <span className="week-today-label">오늘</span>}</span><time dateTime={date}>{shortDate(date)}</time></h2>
         <div className="week-lines">{weekTasks(todos,date).map((todo,index,rows) => {
           const split = todo.backlog && Array.isArray(todo.parts);
           const parts = split ? todo.parts.filter(part => part.date === date) : [];

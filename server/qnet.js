@@ -26,11 +26,20 @@ function dateValue(value) {
 }
 
 const phases = [
-  ['written-registration', '필기 원서접수', 'docregstartdt', 'docregenddt'],
-  ['practical-registration', '실기 원서접수', 'pracregstartdt', 'pracregenddt'],
+  ['written-registration', '필기 원서접수', 'docregstartdt', 'docregenddt',
+   'docexamstartdt', 'docexamenddt', 'docpassdt'],
+  ['practical-registration', '실기 원서접수', 'pracregstartdt', 'pracregenddt',
+   'pracexamstartdt', 'pracexamenddt', 'pracpassstartdt', 'pracpassenddt'],
 ];
 
-export function parseSchedule(xml, jmCd, sourceYear, today = "") {
+function scheduleDates(startValue, endValue) {
+  const start = dateValue(startValue);
+  const end = dateValue(endValue);
+  if ((!start && !end) || (start && end && end < start)) return undefined;
+  return { start, end };
+}
+
+export function parseSchedule(xml, jmCd, sourceYear) {
   if (XMLValidator.validate(xml) !== true)
     throw new QnetError('Q-Net에서 올바른 XML 응답을 받지 못했습니다.');
   const parsed =
@@ -52,11 +61,12 @@ export function parseSchedule(xml, jmCd, sourceYear, today = "") {
         ([key, value]) => [key.toLowerCase(), value]));
     const round = String(item.implplannm ?? item.description ?? '정기시험');
     const name = String(item.jmfldnm ?? item.jmfldmm ?? qualifications[jmCd]);
-    for (const [phase, label, startField, endField] of phases) {
+    for (const [phase, label, startField, endField, examStart, examEnd,
+      resultStart, resultEnd] of phases) {
       const start = dateValue(item[startField]);
       if (!start) continue;
       const end = dateValue(item[endField]) ?? start;
-      if (end < start || end < today) continue;
+      if (end < start) continue;
       const id = `qnet-${jmCd}-${sourceYear}-${encodeURIComponent(round)}-${
           phase}-${start}`;
       events.set(id, {
@@ -69,6 +79,8 @@ export function parseSchedule(xml, jmCd, sourceYear, today = "") {
         jmCd,
         sourceYear,
         phase,
+        examDates: scheduleDates(item[examStart], item[examEnd]),
+        resultDates: scheduleDates(item[resultStart], item[resultEnd]),
         detail: `Q-Net 공식 일정 · ${start}${
             end !== start ?
                 ` ~ ${end}` :
@@ -116,7 +128,7 @@ export async function getQnetSchedule(
     jmCd,
     name: qualifications[jmCd],
     year,
-    events: parseSchedule(xml, jmCd, year, new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(now)),
+    events: parseSchedule(xml, jmCd, year),
     fetchedAt: now.toISOString()
   };
 }
