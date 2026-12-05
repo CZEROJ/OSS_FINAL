@@ -12,7 +12,7 @@ function blockColor(todo) {
   return accentColors[hash % accentColors.length];
 }
 
-export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, setSaved }) {
+export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, setSaved, sortMode, setSortMode }) {
 
   const [editor, setEditor] = useState(null);
   const [error, setError] = useState("");
@@ -97,7 +97,7 @@ export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, se
     }
   }
   return <div className="task-workspace-layout">
-    <TodoPlanner todos={todaysTodos} filter={filter} setFilter={setFilter} />
+    <TodoPlanner sortMode={sortMode} setSortMode={setSortMode} today={today} todos={todaysTodos} filter={filter} setFilter={setFilter} />
     <section className="day-plan" aria-label="하루 시간표">
       <header><h2><time className="plan-date" dateTime={today}>
         <span>{today.slice(5).replace("-", ".")}</span>

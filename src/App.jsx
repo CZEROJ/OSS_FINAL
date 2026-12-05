@@ -67,6 +67,9 @@ function Workspace() {
   const dates = weekDates(today, daily ? 0 : week);
   const weekAgent = useWeekAgent(dates, today);
   const page = section === "todo" ? (daily ? "home" : all ? "all" : "dashboard") : section;
+  const [sortModes, setSortModes] = useStoredState("planner-todo-sort-modes", {});
+  const sortMode = sortModes[page] ?? "manual";
+  const setSortMode = mode => setSortModes(previous => ({ ...previous, [page]: mode }));
   const [dark, setDark] = useStoredState("planner-theme", true);
   const [events, setEvents] = useStoredState("planner-events", []);
   const settings = useRef(null);
@@ -119,8 +122,8 @@ function Workspace() {
           </nav>}
           <h1 lang="en">{section === "todo" ? (daily ? "Today" : "TO DO LIST") : pages.find(([key]) => key === section)[1]}</h1>
           </div>
-          {(page === "dashboard" || all) && <Dashboard key={page} all={all} today={today} dates={dates} week={week} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
-          {page === "home" && <TaskWorkspace saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />}
+          {(page === "dashboard" || all) && <Dashboard key={page} all={all} sortMode={all ? sortMode : undefined} setSortMode={all ? setSortMode : undefined} today={today} dates={dates} week={week} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
+          {page === "home" && <TaskWorkspace sortMode={sortMode} setSortMode={setSortMode} saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />}
           {section === "todo" && <WeekAssistant agent={weekAgent} />}
           {page === "calendar" && <Calendar key={hash} initialDate={query.get("date")} add={add} events={events} setEvents={setEvents} />}
           {page === "exams" && <Exams events={events} setEvents={setEvents} />}

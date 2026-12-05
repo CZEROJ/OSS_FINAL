@@ -1,7 +1,19 @@
-import { transferWeekTask } from "./weekTasks.js";
+import { normalizeImportance } from "./importance.js";
+import { moveTodoInSubset, nextManualOrder } from "./todoOrder.js";
+import { transferWeekTask, weekTaskDone, weekTasks } from "./weekTasks.js";
 
 export function reduceTodos(previous, action) {
+  if (action.type === "REORDER_TODOS") {
+    const ids = new Set(action.ids);
+    const scoped = action.day ? weekTasks(previous, action.day) : previous;
+    const pending = scoped.filter(todo => ids.has(todo.id) &&
+      !(action.day ? weekTaskDone(todo, action.day) : todo.isCompleted));
+    return moveTodoInSubset(previous, pending, action);
+  }
   if (action.type === "TRANSFER_WEEK_TASK") return transferWeekTask(previous, action);
+  if (action.type === "SET_IMPORTANCE") return previous.map(todo => todo.id === action.id
+    ? { ...todo, importance: normalizeImportance(action.value) }
+    : todo);
   if (action.type === "SET_DATE") return previous.map(todo => {
     if (todo.id !== action.id) return todo;
     if (todo.backlog && todo.parts?.length) {
@@ -30,7 +42,8 @@ export function reduceTodos(previous, action) {
     return { ...todo, parts, isCompleted, completedAt: isCompleted ? new Date().toISOString() : null };
   });
   if (action.type === "ADD") {
-    const todo = { ...action.payload, createdAt: new Date().toISOString() };
+    const todo = { ...action.payload, importance: normalizeImportance(action.payload.importance),
+      manualOrder: nextManualOrder(previous), createdAt: new Date().toISOString() };
     return action.first ? [todo, ...previous] : [...previous, todo];
   }
   if (action.type === "EDIT") return previous.map(todo => {
