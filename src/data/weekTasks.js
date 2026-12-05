@@ -30,10 +30,19 @@ export function monthDates(month) {
 
 
 export function weekTasks(todos, date) {
-  return todos.filter(t => t.backlog && Array.isArray(t.parts)
+  return todos.filter(t => t.date !== null && (t.backlog && Array.isArray(t.parts)
     ? t.parts.some(p => p.date === date)
-    : (t.date || t.dueDate || todoDate(t)) === date
+    : (t.date || t.dueDate || todoDate(t)) === date)
   ).sort((a,b) => (a.weekOrder?.[date] ?? Infinity) - (b.weekOrder?.[date] ?? Infinity));
+}
+
+export function scheduledDates(todo) {
+  if (todo.date === null) return [];
+  if (todo.backlog && Array.isArray(todo.parts)) {
+    return [...new Set(todo.parts.map(part => part.date).filter(Boolean))].sort();
+  }
+  const date = todo.date || todo.dueDate || todoDate(todo);
+  return date ? [date] : [];
 }
 
 export function weekTaskTitle(todo, date) {
@@ -53,7 +62,10 @@ export function transferWeekTask(todos, { id, from, to, before, copyId }) {
       item.estimatedMinutes = item.parts.reduce((sum,p) => sum + p.minutes, 0);
     }
   } else if (from !== to) {
-    if (split) item.parts = source.parts.map(p => p.date === from ? { ...p, date: to } : p);
+    if (split) {
+      item.parts = source.parts.map(p => p.date === from ? { ...p, date: to } : p);
+      if (item.date === from) item.date = to;
+    }
     else item.date = to;
     item.weekOrder = { ...item.weekOrder };
     delete item.weekOrder[from];

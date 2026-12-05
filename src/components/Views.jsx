@@ -131,9 +131,9 @@ export function Calendar({ events, setEvents, initialDate, add }) {
         <div className={view === "주간" ? "days-grid week" : "days-grid"}>{days.map(date => {
           const key = dayKey(date);
           const tasks = todos.filter(todo => !todo.backlog && todoDate(todo) === key);
-          const deadlines = todos.filter(todo => todo.dueDate === key);
+          const deadlines = todos.filter(todo => todo.date !== null && todo.dueDate === key);
           const scheduled = [
-            ...todos.filter(todo => todo.backlog).flatMap(todo => (todo.parts || []).filter(part => part.date === key).map((part, i) => ({
+            ...todos.filter(todo => todo.backlog && todo.date !== null).flatMap(todo => (todo.parts || []).filter(part => part.date === key).map((part, i) => ({
               id: "part-" + todo.id + "-" + i, taskId: todo.id, partIndex: i, minutes: part.minutes, color: todo.color, text: part.title || todo.task, time: part.minutes + "분", done: part.done,
             }))),
             ...all.filter(item => eventOnDate(item, key)).map(item => ({

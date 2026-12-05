@@ -1,5 +1,6 @@
 import { useContext } from "react";
 import { Context } from "./context/TodoContext";
+import { DeleteTaskButton } from "./DeleteTaskButton";
 import { Segments } from "./ui";
 import "./TodoPlanner.css";
 
@@ -16,7 +17,7 @@ export function TodoPlanner({ todos, filter, setFilter }) {
     <ul>{visible.map(todo => <li key={todo.id} draggable onDragStart={e => e.dataTransfer.setData("planner-task", String(todo.id))}>
       <label><input type="checkbox" checked={todo.isCompleted} onChange={() => dispatch({ type: "TOGGLE", payload: todo.id, day: todo.day })} />
         <span className={todo.isCompleted ? "done" : ""}>{todo.task}{todo.minutes ? " · " + todo.minutes + "분" : ""}</span></label>
-      <button className="remove-task" aria-label={todo.task + " 삭제"} onClick={() => dispatch({ type: "DELETE", payload: todo.id, day: todo.day })}>삭제</button>
+      <DeleteTaskButton label={todo.task + " 삭제"} onClick={() => dispatch({ type: "DELETE", payload: todo.id, day: todo.day })} />
     </li>)}
     {!visible.length && <li className="empty">{todos.length ? "이 상태의 할 일이 없습니다." : "등록된 할 일이 없습니다."}</li>}</ul>
     </div>

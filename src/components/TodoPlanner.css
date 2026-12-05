@@ -73,7 +73,5 @@
 .task-sheet li label { display: flex; align-items: center; gap: 10px; min-width: 0; overflow-wrap: anywhere; cursor: pointer; }
 .task-sheet li input { accent-color: var(--action); }
 .task-sheet .empty { min-height: inherit; justify-content: center; color: var(--muted); }
-.remove-task { flex: none; min-height: 44px; color: var(--muted); }
-.remove-task:hover { color: var(--deadline); }
 @media (max-width: 480px) { .task-toolbar, .task-sheet > ul { padding-inline: 10px; } }
 

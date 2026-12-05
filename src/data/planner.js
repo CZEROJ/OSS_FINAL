@@ -1,5 +1,6 @@
 export const dateKey = date => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(date);
 export function todoDate(todo) {
+  if (todo.date === null) return null;
   return todo.date || (todo.createdAt && dateKey(new Date(todo.createdAt)));
 }
 export function dDay(date, today = dateKey(new Date())) {
@@ -28,7 +29,7 @@ export function weeklyCounts(todos, monday) {
   return Array.from({ length: 7 }, (_, index) => {
     const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index);
     const key = [day.getFullYear(), day.getMonth() + 1, day.getDate()].map(value => String(value).padStart(2, "0")).join("-");
-    return todos.filter(todo => todo.isCompleted && todo.completedAt && dateKey(new Date(todo.completedAt)) === key).length;
+    return todos.filter(todo => todo.date !== null && todo.isCompleted && todo.completedAt && dateKey(new Date(todo.completedAt)) === key).length;
   });
 }
 
