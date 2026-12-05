@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { completionMessage, statsForWeek, weekLabel } from "../src/data/stats.js";
 
+import { todoDate } from "../src/data/planner.js";
+import { reduceTodos } from "../src/data/todoReducer.js";
+import { scheduledDates, weekTasks } from "../src/data/weekTasks.js";
+
 const now = new Date("2026-12-02T12:00:00+09:00");
 
 test("week navigation uses Korean Monday-to-Sunday dates and relative labels", () => {
@@ -64,3 +68,39 @@ test("chart footer describes a single peak, tied days, and the selected empty we
   }
 });
 
+
+test("an explicit null date survives persistence and is counted only in overall completion", () => {
+  const date = "2026-12-02";
+  const legacy = { id: "legacy", task: "Legacy", createdAt: now.toISOString(), isCompleted: false };
+  const added = { id: "new", task: "New", date: null, isCompleted: false };
+  let todos = reduceTodos([legacy], { type: "ADD", payload: added });
+  todos = reduceTodos(todos, { type: "TOGGLE", payload: added.id });
+  todos = JSON.parse(JSON.stringify(todos));
+  assert.equal(todoDate(todos[1]), null);
+  assert.deepEqual(scheduledDates(todos[1]), []);
+  assert.deepEqual(weekTasks(todos, date), [legacy]);
+  assert.equal(statsForWeek(todos, 0, now).overall.ratio, 0.5);
+  assert.equal(statsForWeek(todos, 0, now).week.completed, 0);
+
+  todos = reduceTodos(todos, { type: "SET_DATE", id: added.id, date });
+  assert.equal(todoDate(todos[1]), date);
+  assert.deepEqual(weekTasks(todos, date).map(todo => todo.id), ["legacy", "new"]);
+  assert.equal(statsForWeek(todos, 0, now).counts[2], 1);
+
+  todos = reduceTodos(todos, { type: "SET_DATE", id: added.id, date: null });
+  assert.deepEqual(weekTasks(todos, date), [legacy]);
+  assert.equal(todos[1].isCompleted, true);
+  assert.equal(statsForWeek(todos, 0, now).overall.completed, 1);
+});
+
+test("explicit rescheduling preserves existing allocation details and task identity", () => {
+  const part = { date: "2026-12-01", minutes: 30, done: true, title: "Original" };
+  const legacy = { id: "legacy", backlog: true, parts: [part], estimatedMinutes: 30, isCompleted: true };
+  const moved = reduceTodos([legacy], { type: "SET_DATE", id: legacy.id, date: "2026-12-02" });
+  assert.deepEqual(moved[0].parts, [{ ...part, date: "2026-12-02" }]);
+  assert.deepEqual(legacy.parts, [part]);
+  const cleared = reduceTodos(moved, { type: "SET_DATE", id: legacy.id, date: null });
+  assert.deepEqual(scheduledDates(cleared[0]), []);
+  assert.equal(statsForWeek(cleared, 0, now).week.total, 0);
+  assert.equal(statsForWeek(cleared, 0, now).overall.completed, 1);
+});

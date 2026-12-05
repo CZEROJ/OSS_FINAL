@@ -156,6 +156,8 @@ input, textarea, select { min-width: 0; }
 .agenda-link, .calendar-edit { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 650; font-size: 14px; }
 .agenda-link:hover, .calendar-edit:hover { text-decoration: underline; }
 .done { color: var(--muted); text-decoration: line-through; }
+.remove-task { display: grid; place-items: center; flex: none; width: 32px; min-height: 44px; padding: 0; color: var(--muted); }
+.remove-task:hover { color: var(--deadline); }
 
 .calendar-tools { margin-top:calc((1.05rem * 1.35 - 44px) / 2); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
 .calendar-view-toggle {
@@ -185,6 +187,12 @@ input, textarea, select { min-width: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .calendar-view-toggle::before { transition: transform 160ms ease; }
 }
+.todo-view-toggle { grid-template-columns: repeat(3, 1fr); }
+.todo-view-toggle::before { width: calc((100% - 8px) / 3); }
+.todo-view-toggle[data-view=week]::before { transform: translateX(100%); }
+.todo-view-toggle[data-view=today]::before { transform: translateX(200%); }
+.todo-view-toggle a { position: relative; display: grid; place-items: center; padding-inline: 12px; border-radius: 999px; font-size: 13px; white-space: nowrap; }
+.todo-view-toggle a[aria-current] { color: var(--ink); font-weight: 700; }
 .date-nav { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-variant-numeric: tabular-nums; }
 .date-nav button { width: 44px; min-height: 44px; border-radius: 7px; font-size: 22px; color: var(--accent); }
 .view-heading .date-nav button:hover { background: var(--soft); }

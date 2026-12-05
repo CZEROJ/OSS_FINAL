@@ -29,6 +29,7 @@ function Workspace() {
   const [filter, setFilter] = useState("All");
   const [today, setToday] = useState(() => dateKey(new Date()));
   const todaysTodos = todos.flatMap(todo => {
+    if (todo.date === null) return [];
     if (!todo.backlog) return todoDate(todo) === today ? [todo] : [];
     const parts = (todo.parts || []).filter(p => p.date === today);
     return parts.length ? [{ ...todo, task: weekTaskTitle(todo, today), day: today, minutes: parts.reduce((n,p) => n + p.minutes, 0), isCompleted: parts.every(p => p.done) }] : [];
@@ -53,7 +54,7 @@ function Workspace() {
     };
   }, []);
   function add(task, { first = false, ...fields } = {}) {
-    dispatch({ type: "ADD", first, payload: { ...fields, id: crypto.randomUUID(), task, priority: 85, isCompleted: false } });
+    dispatch({ type: "ADD", first, payload: { ...(all && { date: null }), ...fields, id: crypto.randomUUID(), task, priority: 85, isCompleted: false } });
     if (filter === "Completed") setFilter("Active");
   }
   const [hash, setHash] = useState(() => window.location.hash);
@@ -61,10 +62,14 @@ function Workspace() {
   const query = new URLSearchParams(search);
   const section = pages.some(([key]) => key === route) ? route : "todo";
   const daily = section === "todo" && (route === "home" || query.get("view") === "today");
+  const all = section === "todo" && !daily && query.get("view") === "all";
   const [week,setWeek] = useState(0);
   const dates = weekDates(today, daily ? 0 : week);
   const weekAgent = useWeekAgent(dates, today);
-  const page = section === "todo" ? (daily ? "home" : "dashboard") : section;
+  const page = section === "todo" ? (daily ? "home" : all ? "all" : "dashboard") : section;
+  const [sortModes, setSortModes] = useStoredState("planner-todo-sort-modes", {});
+  const sortMode = sortModes[page] ?? "manual";
+  const setSortMode = mode => setSortModes(previous => ({ ...previous, [page]: mode }));
   const [dark, setDark] = useStoredState("planner-theme", true);
   const [events, setEvents] = useStoredState("planner-events", []);
   const settings = useRef(null);
@@ -108,16 +113,17 @@ function Workspace() {
         </aside>
         <main className={page === "home" ? "workspace todo-workspace" : "workspace planner-view"}>
           <div className="workspace-heading">
-          {section === "todo" && <div className="todo-view-picker">
-            <button className="calendar-view-toggle" type="button" role="switch" aria-label="오늘 보기" aria-checked={daily}
-              onClick={() => { window.location.hash = daily ? "todo" : "todo?view=today"; }}>
-              <span aria-hidden="true">주간</span><span aria-hidden="true">오늘</span>
-            </button>
-          </div>}
+          {section === "todo" && <nav className="todo-view-picker" aria-label="할 일 보기">
+            <div className="calendar-view-toggle todo-view-toggle" data-view={all ? "all" : daily ? "today" : "week"}>
+              <a href="#todo?view=all" aria-current={all ? "page" : undefined}>전체</a>
+              <a href="#todo" aria-current={!daily && !all ? "page" : undefined}>주간</a>
+              <a href="#todo?view=today" aria-current={daily ? "page" : undefined}>오늘</a>
+            </div>
+          </nav>}
           <h1 lang="en">{section === "todo" ? (daily ? "Today" : "TO DO LIST") : pages.find(([key]) => key === section)[1]}</h1>
           </div>
-          {page === "dashboard" && <Dashboard today={today} dates={dates} week={week} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
-          {page === "home" && <TaskWorkspace saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />}
+          {(page === "dashboard" || all) && <Dashboard key={page} all={all} sortMode={all ? sortMode : undefined} setSortMode={all ? setSortMode : undefined} today={today} dates={dates} week={week} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />}
+          {page === "home" && <TaskWorkspace sortMode={sortMode} setSortMode={setSortMode} saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />}
           {section === "todo" && <WeekAssistant agent={weekAgent} />}
           {page === "calendar" && <Calendar key={hash} initialDate={query.get("date")} add={add} events={events} setEvents={setEvents} />}
           {page === "exams" && <Exams events={events} setEvents={setEvents} />}
