@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { completionMessage, statsForWeek, weekLabel } from "../src/data/stats.js";
+import { completionMessage, statsForMonth, statsForWeek, weekLabel } from "../src/data/stats.js";
 
 import { todoDate } from "../src/data/planner.js";
 import { reduceTodos } from "../src/data/todoReducer.js";
@@ -103,4 +103,31 @@ test("explicit rescheduling preserves existing allocation details and task ident
   assert.deepEqual(scheduledDates(cleared[0]), []);
   assert.equal(statsForWeek(cleared, 0, now).week.total, 0);
   assert.equal(statsForWeek(cleared, 0, now).overall.completed, 1);
+});
+
+test("monthly stats clip Monday-based weeks to the selected month and keep undated tasks in overall totals", () => {
+  const todos = [
+    { id: "previous", date: "2026-11-30", isCompleted: true },
+    { id: "first", date: "2026-12-01", isCompleted: true },
+    { id: "split", backlog: true, isCompleted: true, parts: [
+      { date: "2026-12-06", done: true },
+      { date: "2026-12-07", done: true },
+      { date: "2027-01-01", done: true },
+    ] },
+    { id: "last", date: "2026-12-31", isCompleted: false },
+    { id: "undated", date: null, isCompleted: true },
+  ];
+  const result = statsForMonth(todos, 0, now);
+  assert.deepEqual(result.weeks, [
+    { start: "2026-12-01", end: "2026-12-06", count: 2 },
+    { start: "2026-12-07", end: "2026-12-13", count: 1 },
+    { start: "2026-12-14", end: "2026-12-20", count: 0 },
+    { start: "2026-12-21", end: "2026-12-27", count: 0 },
+    { start: "2026-12-28", end: "2026-12-31", count: 0 },
+  ]);
+  assert.deepEqual(result.month, { total: 3, completed: 2, pending: 1, ratio: 2 / 3 });
+  assert.equal(result.overall.total, 5);
+  assert.equal(statsForMonth(todos, -1, now).dates.at(-1), "2026-11-30");
+  assert.equal(statsForMonth(todos, 1, now).weeks[0].count, 1);
+  assert.equal(statsForMonth([], 0, new Date("2024-01-31T15:00:00Z")).dates.at(-1), "2024-02-29");
 });

@@ -1,6 +1,6 @@
 .sidebar-clock {
   margin: 26px auto 0;
-  padding-top: 20px;
+  padding-top: var(--space-6);
   border-top: 1px solid var(--border);
   text-align: center;
 }

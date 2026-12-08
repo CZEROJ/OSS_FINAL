@@ -1,6 +1,6 @@
 .task-workspace-layout { display:grid; grid-template-columns:minmax(0, 3fr) minmax(0, 2fr); gap:24px; max-width:1440px; margin:0 auto; align-items:start; }
 .day-plan { min-width:0; overflow:hidden; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--ink); }
-.day-plan { --plan-charcoal:#303030; --plan-pearl:#d2d2d2; }
+.day-plan { --plan-mint:#aceebb; --plan-charcoal:#303030; --plan-pearl:#d2d2d2; }
 .dark .day-plan { --plan-charcoal:#626262; --plan-pearl:#efefef; }
 .day-plan header { display:flex; align-items:center; justify-content:space-between; padding:18px; gap:8px; }
 .day-plan h2 { margin:0; font-size:clamp(20px, 2vw, 28px); line-height:1.25; letter-spacing:-.04em; }

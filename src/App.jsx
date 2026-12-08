@@ -4,7 +4,7 @@ import { TodoTerminal } from "./components/TodoTerminal";
 import { useWeekAgent } from "./components/useWeekAgent";
 import { WeekAssistant } from "./components/WeekAssistant";
 import { SidebarClock } from "./components/SidebarClock";
-import { GithubGrass } from "./components/GithubGrass";
+import { SidebarToday } from "./components/SidebarToday";
 import { Context } from "./components/context/TodoContext";
 import { useContext } from "react";
 import { ContextProvider } from "./components/context/context";
@@ -109,7 +109,7 @@ function Workspace() {
             </a>)}
           </nav>
           <SidebarClock />
-          <GithubGrass key={githubLogin} login={githubLogin} today={today} />
+          <SidebarToday todos={todaysTodos} sortMode={sortModes.home ?? "manual"} dispatch={dispatch} />
         </aside>
         <main className={page === "home" ? "workspace todo-workspace" : "workspace planner-view"}>
           <div className="workspace-heading">

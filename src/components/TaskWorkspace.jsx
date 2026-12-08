@@ -6,7 +6,7 @@ import { arrangeBlocks } from "../data/dayPlan";
 
 const clock = minutes => [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-const accentColors = ["var(--plan-charcoal)", "var(--plan-pearl)", "var(--brand-accent)", "var(--github-grass-light)"];
+const accentColors = ["var(--plan-charcoal)", "var(--plan-pearl)", "var(--brand-accent)", "var(--plan-mint)"];
 function blockColor(todo) {
   const hash = Array.from(String(todo.id)).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 0);
   return accentColors[hash % accentColors.length];
