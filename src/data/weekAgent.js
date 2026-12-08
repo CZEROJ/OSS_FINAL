@@ -1,13 +1,9 @@
 import { reduceTodos } from "./todoReducer.js";
-import { weekTasks, weekTaskTitle } from "./weekTasks.js";
+import { weekTasks, weekTaskDone as isDone, weekTaskTitle } from "./weekTasks.js";
 import { weekTools } from "../../shared/weekTools.js";
 
 const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
 const isSplit = todo => todo.backlog && Array.isArray(todo.parts);
-
-function isDone(todo, date) {
-  return isSplit(todo) ? todo.parts.filter(part => part.date === date).every(part => part.done) : !!todo.isCompleted;
-}
 
 export function describeWeek(todos, dates) {
   return dates.map((date, index) => ({

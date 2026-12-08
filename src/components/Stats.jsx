@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { Context } from "./context/TodoContext";
-import { completionMessage, statsForWeek, weekLabel } from "../data/stats";
-import { Icon } from "./ui";
+import { completionMessage, statsForMonth, statsForWeek, weekLabel } from "../data/stats";
+import { Icon, Segments } from "./ui";
 import "./Stats.css";
 
 const days = ["월", "화", "수", "목", "금", "토", "일"];
@@ -11,21 +11,25 @@ function displayDate(date, showYear) {
   return `${showYear ? `${year}.` : ""}${month}.${day}`;
 }
 
-function WeeklyChart({ counts, label }) {
-  const peak = Math.max(...counts, 1);
-  const topDays = days.filter((_, index) => counts[index] === peak);
+function CompletionChart({ bars, label, monthly }) {
+  const peak = Math.max(...bars.map(bar => bar.count), 1);
+  const leaders = bars.filter(bar => bar.count === peak).map(bar => bar.label);
+  const summary = monthly
+    ? leaders.length ? `${leaders.join(", ")}의 완료 건수가 가장 많습니다.` : `${label}에 완료된 할 일이 없습니다.`
+    : completionMessage(leaders, label);
 
   return <section className="card stats-chart">
-    <h2>요일별 할 일 완료 현황</h2>
-    <ul className="stats-bars" aria-label="배정일 기준 요일별 완료 건수">
-      {counts.map((count, index) => <li className="stats-bar-slot" key={days[index]}>
+    <h2>{monthly ? "주차별 할 일 완료 현황" : "요일별 할 일 완료 현황"}</h2>
+    <ul className="stats-bars" style={{ "--stats-bar-count": bars.length }}
+      aria-label={monthly ? "배정일 기준 주차별 완료 건수" : "배정일 기준 요일별 완료 건수"}>
+      {bars.map(({ label: name, count }) => <li className="stats-bar-slot" key={name}>
         <div className={count === peak ? "stats-bar peak" : "stats-bar"}
           style={{ height: `${count / peak * 67}%` }} aria-hidden="true" />
-        <small>{days[index]}</small>
+        <small>{name}</small>
         <span>{count}개</span>
       </li>)}
     </ul>
-    <footer>{completionMessage(topDays, label)}</footer>
+    <footer>{summary}</footer>
   </section>;
 }
 function CompletionCard({ title, summary }) {
@@ -48,35 +52,54 @@ function CompletionCard({ title, summary }) {
 
 export function Stats() {
   const { todos } = useContext(Context);
-  const [offset, setOffset] = useState(0);
-  const { dates, week, overall, counts } = statsForWeek(todos, offset);
-  const monday = dates[0];
-  const sunday = dates.at(-1);
-  const label = weekLabel(offset);
+  const [view, setView] = useState("week");
+  const [offsets, setOffsets] = useState({ week: 0, month: 0 });
+  const monthly = view === "month";
+  const offset = offsets[view];
+  const stats = monthly ? statsForMonth(todos, offset) : statsForWeek(todos, offset);
+  const { dates, overall } = stats;
+  const summary = monthly ? stats.month : stats.week;
+  const first = dates[0];
+  const last = dates.at(-1);
+  const [year, month] = first.split("-").map(Number);
+  const label = monthly ? year + "년 " + month + "월" : weekLabel(offset);
+  const unit = monthly ? "달" : "주";
+  const bars = monthly
+    ? stats.weeks.map(({ start, end, count }) => {
+      const from = Number(start.slice(-2));
+      const to = Number(end.slice(-2));
+      return { label: from === to ? from + "일" : from + "–" + to + "일", count };
+    })
+    : stats.counts.map((count, index) => ({ label: days[index], count }));
+
+  function navigate(step) {
+    setOffsets(previous => ({ ...previous, [view]: previous[view] + step }));
+  }
+
   const metrics = [
-    [`${label} 전체 할 일`, week.total],
-    [`${label} 완료`, week.completed],
-    [`${label} 미완료`, week.pending],
+    [`${label} 전체 할 일`, summary.total],
+    [`${label} 완료`, summary.completed],
+    [`${label} 미완료`, summary.pending],
   ];
 
   return <>
     <header className="view-heading stats-heading">
-      <p>선택한 주에 배정된 할 일의 완료 상태를 확인하세요.</p>
+      <Segments label="통계 기간 단위" options={["week", "month"]} labels={["주간", "월별"]} selected={view} onChange={setView} />
       <div className="date-nav">
-        <button type="button" aria-label="이전 주" onClick={() => setOffset(previous => previous - 1)}>‹</button>
+        <button type="button" aria-label={"이전 " + unit} onClick={() => navigate(-1)}>‹</button>
         <div className="stats-period" aria-live="polite">
           <b>{label}</b>
-          <span>{displayDate(monday, true)} ~ {displayDate(sunday, monday.slice(0, 4) !== sunday.slice(0, 4))}</span>
+          <span>{displayDate(first, !monthly)} ~ {displayDate(last, first.slice(0, 4) !== last.slice(0, 4))}</span>
         </div>
-        <button type="button" aria-label="다음 주" onClick={() => setOffset(previous => previous + 1)}>›</button>
+        <button type="button" aria-label={"다음 " + unit} onClick={() => navigate(1)}>›</button>
       </div>
     </header>
     <dl className="card metrics">
       {metrics.map(([name, count]) => <div className="metric" key={name}><dt>{name}</dt><dd>{count}개</dd></div>)}
     </dl>
-    <WeeklyChart counts={counts} label={label} />
+    <CompletionChart bars={bars} label={label} monthly={monthly} />
     <div className="stats-completion-grid">
-      <CompletionCard title={`할 일 완료율 (${label})`} summary={week} />
+      <CompletionCard title={`할 일 완료율 (${label})`} summary={summary} />
       <CompletionCard title="전체 완료율" summary={overall} />
     </div>
     <a className="soft stats-todo-link" href="#todo">

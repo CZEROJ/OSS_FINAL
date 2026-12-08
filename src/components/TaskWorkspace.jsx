@@ -6,13 +6,13 @@ import { arrangeBlocks } from "../data/dayPlan";
 
 const clock = minutes => [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-const accentColors = ["var(--plan-charcoal)", "var(--plan-pearl)", "var(--brand-accent)", "var(--github-grass-light)"];
+const accentColors = ["var(--plan-charcoal)", "var(--plan-pearl)", "var(--brand-accent)", "var(--plan-mint)"];
 function blockColor(todo) {
   const hash = Array.from(String(todo.id)).reduce((value, char) => (value * 31 + char.charCodeAt(0)) >>> 0, 0);
   return accentColors[hash % accentColors.length];
 }
 
-export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, setSaved }) {
+export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, setSaved, sortMode, setSortMode }) {
 
   const [editor, setEditor] = useState(null);
   const [error, setError] = useState("");
@@ -97,7 +97,7 @@ export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, se
     }
   }
   return <div className="task-workspace-layout">
-    <TodoPlanner todos={todaysTodos} filter={filter} setFilter={setFilter} />
+    <TodoPlanner sortMode={sortMode} setSortMode={setSortMode} today={today} todos={todaysTodos} filter={filter} setFilter={setFilter} />
     <section className="day-plan" aria-label="하루 시간표">
       <header><h2><time className="plan-date" dateTime={today}>
         <span>{today.slice(5).replace("-", ".")}</span>

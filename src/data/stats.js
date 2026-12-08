@@ -1,5 +1,5 @@
 import { dateKey } from "./planner.js";
-import { weekDates, weekTasks } from "./weekTasks.js";
+import { monthDates, moveMonth, weekDates, weekTasks } from "./weekTasks.js";
 
 function completion(todos) {
   const total = todos.length;
@@ -23,8 +23,7 @@ export function completionMessage(topDays, label) {
 }
 
 
-export function statsForWeek(todos, offset = 0, now = new Date()) {
-  const dates = weekDates(dateKey(now), offset);
+function statsForDates(todos, dates) {
   const dailyTasks = dates.map(date => weekTasks(todos, date));
   const assigned = new Set(dailyTasks.flat());
   const counts = dailyTasks.map((tasks, index) => tasks.reduce((sum, todo) => {
@@ -34,5 +33,27 @@ export function statsForWeek(todos, offset = 0, now = new Date()) {
     return sum + Number(Boolean(todo.isCompleted));
   }, 0));
 
-  return { dates, week: completion([...assigned]), overall: completion(todos), counts };
+  return { dates, period: completion([...assigned]), overall: completion(todos), counts };
+}
+
+export function statsForWeek(todos, offset = 0, now = new Date()) {
+  const { period, ...stats } = statsForDates(todos, weekDates(dateKey(now), offset));
+  return { ...stats, week: period };
+}
+
+export function statsForMonth(todos, offset = 0, now = new Date()) {
+  const month = moveMonth(dateKey(now).slice(0, 7), offset);
+  const { dates, firstColumn } = monthDates(month);
+  const { period, overall, counts } = statsForDates(todos, dates);
+  const weeks = [];
+  // Each bucket starts on Monday and includes only dates within the month.
+  for (let start = 0, length = 8 - firstColumn; start < dates.length; start += length, length = 7) {
+    const end = Math.min(start + length, dates.length);
+    weeks.push({
+      start: dates[start],
+      end: dates[end - 1],
+      count: counts.slice(start, end).reduce((sum, count) => sum + count, 0),
+    });
+  }
+  return { dates, month: period, overall, weeks };
 }

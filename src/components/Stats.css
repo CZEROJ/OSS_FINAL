@@ -1,5 +1,4 @@
 .stats-heading { flex-wrap: wrap; }
-.view-heading.stats-heading p { margin: 0; }
 .stats-period { display: grid; min-width: 132px; padding-block: var(--space-1); text-align: center; }
 .stats-period span { color: var(--muted); font-size: 13px; }
 
@@ -8,7 +7,7 @@
 }
 .stats-bars {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stats-bar-count), minmax(0, 1fr));
   gap: var(--space-2);
   height: 250px;
   margin: var(--space-4) 0;
@@ -96,6 +95,8 @@
 
 
 @media (max-width: 650px) {
+  .stats-chart { padding-inline: var(--space-3); }
+  .stats-bars { gap: var(--space-1); }
   .stats-completion-grid { gap: var(--space-2); }
   .stats-completion { padding: var(--space-4) var(--space-2); }
   .planner-view .stats-completion h2 { font-size: 15px; }
