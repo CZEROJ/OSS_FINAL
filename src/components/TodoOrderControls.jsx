@@ -15,12 +15,13 @@ function SortIcon({ path, size = 16 }) {
 }
 
 export function TodoSort({ value, onChange, allowDate = false }) {
+  const label = "할 일 정렬";
+  const options = allowDate ? sortOptions : sortOptions.slice(0, 2);
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const trigger = useRef(null);
   const menu = useRef(null);
   const menuId = useId();
-  const options = allowDate ? sortOptions : sortOptions.slice(0, 2);
   const current = options.find(option => option.value === value) ?? options[0];
 
   useEffect(() => {
@@ -61,27 +62,23 @@ export function TodoSort({ value, onChange, allowDate = false }) {
       close();
     }
   }}>
-    <button type="button" className="soft todo-sort" ref={trigger} aria-haspopup="menu" aria-expanded={open}
-      aria-controls={menuId} aria-label={"할 일 정렬, " + current.label}
+    <button type="button" className="todo-sort" ref={trigger} aria-haspopup="menu" aria-expanded={open}
+      aria-controls={menuId} aria-label={label + ", " + current.label}
       onClick={() => setOpen(previous => !previous)} onKeyDown={event => {
         if (!open && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
           event.preventDefault();
           setOpen(true);
         }
       }}>
-      <SortIcon path={sortOptions[0].icon} size={15} />
-      <span>{current.label}</span>
-      <SortIcon path="m6 9 6 6 6-6" size={12} />
+      <SortIcon path={current.icon} size={18} />
     </button>
-    <div className="todo-sort-menu" role="menu" aria-label="정렬 방식" id={menuId} ref={menu}
+    <div className="todo-sort-menu" role="menu" aria-label={label} id={menuId} ref={menu}
       hidden={!open} onKeyDown={menuKeys}>
       {options.map(option => <button key={option.value} type="button" role="menuitemradio" tabIndex={-1}
-        aria-checked={current.value === option.value} onClick={() => { onChange(option.value); close(); }}>
+        aria-label={option.label} title={option.label} aria-checked={current.value === option.value} onClick={() => { onChange(option.value); close(); }}>
         <SortIcon path={option.icon} />
         <span>{option.label}</span>
-        <span className="todo-sort-check" aria-hidden="true">
-          {current.value === option.value && <SortIcon path="m5 12 4 4L19 6" />}
-        </span>
+        {current.value === option.value && <SortIcon path="m5 12 4 4L19 6" size={14} />}
       </button>)}
     </div>
   </div>;

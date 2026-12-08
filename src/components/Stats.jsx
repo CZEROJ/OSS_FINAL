@@ -1,7 +1,8 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { formatElapsed, studyTotals } from "../data/studyTimer";
 import { Context } from "./context/TodoContext";
 import { completionMessage, statsForMonth, statsForWeek, weekLabel } from "../data/stats";
-import { Icon, Segments } from "./ui";
+import { Segments } from "./ui";
 import "./Stats.css";
 
 const days = ["월", "화", "수", "목", "금", "토", "일"];
@@ -50,7 +51,55 @@ function CompletionCard({ title, summary }) {
   </section>;
 }
 
-export function Stats() {
+const sessionDate = new Intl.DateTimeFormat("ko-KR", { timeZone:"Asia/Seoul", year:"2-digit", month:"2-digit", day:"2-digit" });
+const sessionTime = new Intl.DateTimeFormat("ko-KR", { timeZone:"Asia/Seoul", hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
+
+function StudyMetrics({ study, onDeleteSession, onEditSession }) {
+  const [editing, setEditing] = useState(null);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, []);
+  const totals = studyTotals(study, now);
+  return <section className="study-summary" aria-label="순공시간">
+    <div>
+      <h2>순공시간</h2>
+      <dl className="study-metrics">
+        <div><dt>이번 주</dt><dd>{formatElapsed(totals.week)}</dd></div>
+        <div><dt>오늘</dt><dd>{formatElapsed(totals.today)}</dd></div>
+      </dl>
+    </div>
+    <div className="study-history" role="region" aria-label="순공 기록" tabIndex={0}>
+      {study.started !== null && <p>측정 중 · {sessionTime.format(study.started)} 시작</p>}
+      {study.sessions.length ? <ul>{study.sessions.map((session, index) => {
+        const [start, end, duration = end - start] = session;
+        const from = sessionDate.format(start);
+        const to = sessionDate.format(end);
+        return <li key={start + "-" + index}>
+          <span>{from} {sessionTime.format(start)} – {from !== to && to + " "}{sessionTime.format(end)}</span>
+          {editing === session ? <input className="study-edit" aria-label="순공시간 (시:분:초)" autoFocus required
+            pattern="[0-9]{1,9}:[0-5][0-9]:[0-5][0-9]" defaultValue={formatElapsed(duration)}
+            onFocus={e => e.target.select()} onBlur={({ currentTarget: input }) => {
+              if (input.validity.valid && input.value !== formatElapsed(duration)) {
+                const [h, m, s] = input.value.split(":").map(Number);
+                onEditSession(session, (h * 3600 + m * 60 + s) * 1000);
+              }
+              setEditing(null);
+            }} onKeyDown={e => {
+              if (e.key === "Escape") e.currentTarget.value = formatElapsed(duration);
+              else if (e.key !== "Enter" || !e.currentTarget.reportValidity()) return;
+              e.currentTarget.blur();
+            }} /> : <button type="button" className="study-duration" aria-label={formatElapsed(duration) + " 순공시간 수정"}
+            onClick={() => setEditing(session)}>{formatElapsed(duration)}</button>}
+          <button type="button" aria-label={from + " " + sessionTime.format(start) + " 순공 기록 삭제"} onClick={() => onDeleteSession(session)}>삭제</button>
+        </li>;
+      }).reverse()}</ul> : <p>저장된 순공 기록이 없어요.</p>}
+    </div>
+  </section>;
+}
+
+export function Stats({ study, onDeleteSession, onEditSession }) {
   const { todos } = useContext(Context);
   const [view, setView] = useState("week");
   const [offsets, setOffsets] = useState({ week: 0, month: 0 });
@@ -84,8 +133,8 @@ export function Stats() {
 
   return <>
     <header className="view-heading stats-heading">
-      <Segments label="통계 기간 단위" options={["week", "month"]} labels={["주간", "월별"]} selected={view} onChange={setView} />
-      <div className="date-nav">
+      <Segments underline label="통계 기간 단위" options={["week", "month"]} labels={["주간", "월별"]} selected={view} onChange={setView} />
+      <div className="period-navigation">
         <button type="button" aria-label={"이전 " + unit} onClick={() => navigate(-1)}>‹</button>
         <div className="stats-period" aria-live="polite">
           <b>{label}</b>
@@ -97,21 +146,13 @@ export function Stats() {
     <dl className="card metrics">
       {metrics.map(([name, count]) => <div className="metric" key={name}><dt>{name}</dt><dd>{count}개</dd></div>)}
     </dl>
+    <div className="stats-charts">
     <CompletionChart bars={bars} label={label} monthly={monthly} />
     <div className="stats-completion-grid">
       <CompletionCard title={`할 일 완료율 (${label})`} summary={summary} />
       <CompletionCard title="전체 완료율" summary={overall} />
     </div>
-    <a className="soft stats-todo-link" href="#todo">
-      <Icon name="todo-2" />
-      <span className="stats-todo-copy">
-        <strong>Todo로 이동</strong>
-        <span>할 일을 확인하고 관리하세요.</span>
-      </span>
-      <svg className="stats-todo-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 12h15m-6-6 6 6-6 6" />
-      </svg>
-    </a>
+    </div>
+    <StudyMetrics study={study} onDeleteSession={onDeleteSession} onEditSession={onEditSession} />
   </>;
 }

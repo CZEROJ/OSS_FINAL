@@ -78,27 +78,79 @@ function editTask(todos, dates, tool, edit) {
   return { next, change, deletion };
 }
 
+// Resolve a single explicit clock-range command locally. Leave dates, compound
+// requests and conversational references to the normal model/tool flow.
+function timedAddition(message) {
+  const match = message.trim().match(/^(?:오늘\s+)?([^\n]+?)\s+(?:(오전|오후|낮|밤)\s*)?(\d{1,2})(?::(\d{2}))?\s*시?\s*(?:[~～–-]|부터)\s*(?:(오전|오후|낮|밤)\s*)?(\d{1,2})(?::(\d{2}))?\s*(?:시|(?<=:\d\d))(?:까지)?\s*(?:로|에)?\s*(?:추가|배치)(?:해\s*(?:줘|주세요))?[.!]?$/u);
+  if (!match) return null;
+  const [,title,am,h1,m1,pm,h2,m2] = match;
+  if (/내일|모레|어제|요일|\d\s*(?:월|일)|\d[./-]\d|다음\s*주|이번\s*주|매일|매주|오늘|그거|이거|방금|하고|말고|대신/.test(title)) return null;
+  function minutes(hour,minute,period) {
+    const h = Number(hour), m = Number(minute || 0);
+    if (m > 59 || h > 23 || (period && (h < 1 || h > 12))) return NaN;
+    return (period ? h % 12 + (period === "오전" ? 0 : 12) : h)*60 + m;
+  }
+  const start = minutes(h1,m1,am);
+  let end = minutes(h2,m2,pm);
+  if (!pm && end <= start && Number(h2) < 12) end += 720;
+  if (!(start < end && end <= 1440)) return null;
+  return {title,start,end};
+}
+
 // Tool calls operate on an immutable draft. The caller publishes it once, after a successful turn.
-export async function runWeekTurn({ todos, dates, today, message, history, generate, signal }) {
+export async function runWeekTurn({ todos, blocks = [], dates, today, message, history, generate, signal }) {
   const week = describeWeek(todos, dates);
   const steps = [];
   let draft = todos, changes = [], deletions = [], toolError = "";
+  let planned = blocks;
+  const timed = timedAddition(message);
   for (let round = 0; round < 8; round++) {
     signal.throwIfAborted();
-    const parts = await generate({ today, week, message, history, steps }, signal);
+    const timetable = { tasks:describeWeek(draft,[today])[0].tasks, blocks:planned.filter(b => b.day === today) };
+    const parts = timed ? [{functionCall:{name:"schedule_today_block",args:timed}}] :
+      await generate({ today, week, timetable, message, history, steps }, signal);
     signal.throwIfAborted();
     const calls = parts.filter(part => part.functionCall).map(part => part.functionCall);
     if (!calls.length) {
       if (toolError) throw Error(toolError);
       const reply = parts.filter(part => !part.thought && part.text).map(part => part.text).join("").trim();
       if (!reply) throw Error("Gemini가 빈 응답을 보냈어요. 다시 시도해 주세요.");
-      return { reply, todos: draft, changes, deletions };
+      return { reply, todos: draft, blocks:planned, changes, deletions };
     }
     let finalReply = "";
     let results = [];
     try {
       for (const { name, args = {} } of calls) {
         finalReply = "";
+        if (name === "schedule_today_block") {
+          const {start,end,blockId,taskId,title} = args;
+          const existing = blockId ? planned.find(b => b.id === blockId && b.day === today) : null;
+          if (blockId && !existing) throw Error("오늘 시간표에서 해당 블록을 찾지 못했어요.");
+          if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > 1440 || start >= end)
+            throw Error("시작과 종료 시간을 확인해 주세요.");
+          if (planned.some(b => b.day === today && b.id !== blockId && b.start < end && start < b.end))
+            throw Error("해당 시간에 다른 블록이 있어요. 원하는 다른 시간을 알려 주세요.");
+          const key = taskId ?? existing?.task;
+          const candidates = weekTasks(draft,today).filter(t => key != null ? String(t.id) === String(key) : weekTaskTitle(t,today) === title?.trim());
+          if (candidates.length > 1) throw Error("같은 이름의 할 일이 여러 개예요. 배치할 항목을 지정해 주세요.");
+          let task = candidates[0];
+          if (!task) {
+            if (key != null) throw Error("오늘 목록에서 지정한 할 일을 찾지 못했어요.");
+            const added = editTask(draft,[today],weekTools.add_tasks,{title,date:today});
+            draft = added.next;
+            changes.push(added.change);
+            task = findTask(draft,today,added.change.id);
+          }
+          const block = {id:existing?.id ?? crypto.randomUUID(), day:today, task:String(task.id), start,end};
+          planned = [...planned.filter(b => b.id !== block.id),block];
+          const change = {op:"schedule_block", block, previous:existing, title:weekTaskTitle(task,today)};
+          changes.push(change);
+          results.push(change);
+          const clock = minute => [Math.floor(minute/60),minute%60].map(n => String(n).padStart(2,"0")).join(":");
+          finalReply = timed ? `오늘 시간표에 배치했어요. ${clock(start)}–${clock(end)} · ${change.title}` : typeof args.reply === "string" ? args.reply.trim() : "";
+          toolError = "";
+          continue;
+        }
         if (name === "read_week") {
           results.push({ week: describeWeek(draft, dates) });
           continue;
@@ -119,15 +171,17 @@ export async function runWeekTurn({ todos, dates, today, message, history, gener
       }
       if (calls.some(call => Object.hasOwn(weekTools, call.name))) toolError = "";
     } catch (error) {
+      if (timed) throw error;
       // Roll back the whole request, including earlier successful tool rounds.
       draft = todos;
+      planned = blocks;
       changes = [];
       deletions = [];
       finalReply = "";
       toolError = error.message;
       results = calls.map(() => ({ error: toolError, rolledBack: true }));
     }
-    if (finalReply) return { reply: finalReply, todos: draft, changes, deletions };
+    if (finalReply) return { reply: finalReply, todos: draft, blocks:planned, changes, deletions };
     steps.push({ parts, results });
   }
   throw Error("이번 요청을 마치지 못했어요. 변경 사항은 저장되지 않았어요.");

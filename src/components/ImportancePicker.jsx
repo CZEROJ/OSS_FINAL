@@ -1,59 +1,54 @@
 import { useId, useRef, useState } from "react";
 import { describeImportance, normalizeImportance } from "../data/importance";
 import "./ImportancePicker.css";
+import { PopoverActions } from "./PopoverActions";
 
-export function ImportancePicker({ value, onChange, taskTitle, entry = false, showPrefix = false }) {
-  const dialog = useRef(null);
+export function ImportanceFields({ value, onChange, onSelect }) {
+  return <>
+            <div className="quick-flags">{[null, 25, 50, 85].map(score => {
+              const { level, text } = describeImportance(score);
+              return <button key={level} type="button" data-importance={level} aria-label={text} title={text}
+                aria-pressed={describeImportance(value).level === level}
+                onClick={() => onSelect(score)}><svg width="18" height="18" viewBox="0 0 24 24" fill={score === null ? "none" : "currentColor"} stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true"><path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" /></svg></button>;
+            })}</div>
+            <label>점수 {value ?? "미지정"}<input type="range" min="0" max="100" value={value ?? 50}
+              onChange={e => onChange(e.target.valueAsNumber)} /></label>
+  </>;
+}
+
+export function ImportancePicker({ value, onChange, taskTitle, entry = false }) {
+  const panel = useRef(null);
   const trigger = useRef(null);
   const headingId = useId();
   const [draft, setDraft] = useState(50);
   const current = describeImportance(value);
-  const preview = describeImportance(draft);
+
 
   function open() {
-    setDraft(normalizeImportance(value) ?? 50);
-    dialog.current.showModal();
-    dialog.current.querySelector("input").focus();
+    setDraft(normalizeImportance(value));
   }
 
   function select(score) {
     onChange(score);
-    dialog.current.close();
+    panel.current.hidePopover();
+    trigger.current.focus();
   }
 
   return <>
     <button ref={trigger} type="button" className={entry ? "soft importance-entry" : "importance-text"}
-      data-importance={current.level} aria-haspopup="dialog"
+      data-importance={current.level} title={"중요도 · " + current.text} aria-haspopup="dialog"
       aria-label={taskTitle ? taskTitle + " 중요도 설정, " + current.text : "중요도 설정, " + current.text}
-      onClick={open}>
-      {entry && <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+      popoverTarget={headingId + "-panel"} onClick={open}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill={current.level === "normal" ? "none" : "currentColor"}
         stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
         <path d="M5 21V4m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0" />
-      </svg>}
-      {showPrefix && "중요도: "}{current.text}
+      </svg>
+      {entry && (current.level === "normal" ? "중요도" : current.text)}
     </button>
-    <dialog ref={dialog} className="weekly-date-dialog importance-dialog" aria-labelledby={headingId}
-      onClose={() => trigger.current?.focus()}
-      onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
-      <div className="importance-dialog-content">
-        <h3 id={headingId}>중요도 설정</h3>
-        <button type="button" className="weekly-date-close" aria-label="중요도 설정 닫기" onClick={() => dialog.current.close()}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6"
-            strokeLinecap="round" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" /></svg>
-        </button>
-        <div className="importance-preview" data-importance={preview.level}>
-          <output>{preview.text}</output>
-          <input type="range" min="0" max="100" step="1" value={draft}
-            aria-label="중요도 점수" aria-valuetext={preview.text}
-            style={{ "--importance-progress": draft + "%" }}
-            onChange={event => setDraft(event.target.valueAsNumber)} />
-          <div className="importance-range-labels" aria-hidden="true"><span>낮음 0</span><span>높음 100</span></div>
-        </div>
-        <div className="weekly-month-actions">
-          <button type="button" className="soft" onClick={() => select(null)}>지정 해제</button>
-          <button type="button" className="primary" onClick={() => select(draft)}>적용</button>
-        </div>
-      </div>
-    </dialog>
+    <div ref={panel} id={headingId + "-panel"} popover="auto" role="dialog" className="quick-panel importance-dialog" aria-labelledby={headingId}>
+        <strong id={headingId}>중요도</strong>
+        <ImportanceFields value={draft} onChange={setDraft} onSelect={select} />
+        <PopoverActions onClear={() => select(null)} onDone={() => select(draft)} />
+    </div>
   </>;
 }

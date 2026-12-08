@@ -1,6 +1,8 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Context } from "./context/TodoContext";
 import { runWeekTurn } from "../data/weekAgent";
+import { statsForMonth, statsForWeek } from "../data/stats";
+import { studyTotals } from "../data/studyTimer";
 
 const sessionKey = "planner-week-agent-conversation";
 
@@ -24,8 +26,9 @@ async function generate(payload, signal) {
   return data.parts;
 }
 
-export function useWeekAgent(dates, today) {
-  const { todos, commitTodos } = useContext(Context);
+export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites, qnetStatus }) {
+  const { todos, blocks, commitTodos } = useContext(Context);
+  const [blockMotion,setBlockMotion] = useState(null);
   const [allTurns, setAllTurns] = useState(restoreConversation);
   const running = useRef(null);
   const start = dates[0];
@@ -44,7 +47,7 @@ export function useWeekAgent(dates, today) {
     running.current?.abort("주가 바뀌거나 화면이 닫혀 요청을 중단했어요.");
   }, [start]);
 
-  function ask(input, sessionSignal) {
+  function ask(input, sessionSignal, trend) {
     const message = input.trim();
     if (!message || running.current || sessionSignal?.aborted) return false;
     const id = crypto.randomUUID();
@@ -52,19 +55,63 @@ export function useWeekAgent(dates, today) {
     const signal = sessionSignal ? AbortSignal.any([controller.signal, sessionSignal]) : controller.signal;
     running.current = controller;
     const history = turns.filter(turn => turn.status === "done").slice(-16)
-      .map(({ message, reply, changes }) => ({ message, reply, changes }));
+      .map(({ message, reply, changes, card }) => ({ message, reply, changes, card }));
     setAllTurns(previous => [...previous, { id, at: Date.now(), week: start, message, status: "pending" }]);
     function finish(result) {
       setAllTurns(previous => previous.map(turn => turn.id === id ? { ...turn, ...result } : turn));
     }
     async function run() {
       try {
-        const result = await runWeekTurn({ todos, dates, today, message, history, generate, signal });
+        const now = new Date();
+        const learning = {
+          certificationSchedule: {
+            syncStatus:qnetStatus,
+            exams:exams.map(({id,name,start,end,examDates,resultDates}) => ({
+              name, registration:{start,end}, examDates, resultDates,
+              favorite:[id,id+"-start",id+"-end"].some(key => favorites.includes(key)),
+            })),
+          },
+          statistics: {
+            thisWeek:statsForWeek(todos, 0, now),
+            lastWeek:statsForWeek(todos, -1, now),
+            thisMonth:statsForMonth(todos, 0, now),
+            studyMilliseconds:studyTotals(study, now.getTime()),
+          },
+        };
+        if (trend) {
+          const {title,url,description,meta} = trend;
+          let readme;
+          const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/?$/.exec(url);
+          if (repo) {
+            try {
+              const response = await fetch("https://api.github.com/repos/" + repo[1] + "/readme", {
+                headers:{Accept:"application/vnd.github.raw+json"},
+                signal:AbortSignal.any([signal, AbortSignal.timeout(5000)])
+              });
+              if (response.ok) readme = (await response.text()).slice(0,12000);
+            } catch { signal.throwIfAborted(); }
+          }
+          learning.card = {title,url,description,meta,readme};
+        }
+        if (/북마크|트렌드|관심 저장소|bookmark/i.test(message)) {
+          learning.bookmarks = bookmarks.slice(0,30).map(({title,url}) => ({title,url}));
+        }
+        if (/과제|마감|시험|추천|안 겹|LMS/i.test(message)) {
+          try {
+            const response = await fetch("/api/assignments?week="+start,{signal});
+            if (!response.ok) throw Error();
+            learning.assignments = (await response.json()).map(({title,course,due,submitted})=>({title,course,due,submitted}));
+          } catch { signal.throwIfAborted(); learning.assignmentsError = "주간 LMS 과제를 조회하지 못했습니다."; }
+        }
+        const result = await runWeekTurn({ todos, blocks, dates, today, message, history, generate: (payload,requestSignal) =>
+          generate({...payload,learning},requestSignal), signal });
         signal.throwIfAborted();
-        if (result.changes.length && !commitTodos(todos, result.todos, result.deletions)) {
+        const plan = result.blocks === blocks ? null : {expected:blocks,next:result.blocks};
+        if (result.changes.length && !commitTodos(todos, result.todos, result.deletions, plan)) {
           throw Error("응답을 기다리는 동안 할 일이 바뀌었어요. 최신 목록으로 다시 요청해 주세요.");
         }
-        finish({ status: "done", reply: result.reply, changes: result.changes });
+        if (plan) setBlockMotion(result.changes.filter(change => change.op === "schedule_block"));
+        finish({ status: "done", reply: result.reply, changes: result.changes, card: learning.card });
       } catch (error) {
         let reply = error.message;
         if (signal.aborted) reply = typeof signal.reason === "string" ? signal.reason : "요청을 중단했어요.";
@@ -79,5 +126,5 @@ export function useWeekAgent(dates, today) {
     return true;
   }
 
-  return { turns, busy, ask, cancel: () => running.current?.abort("요청을 중단했어요.") };
+  return { turns, busy, ask, blockMotion, cancel: () => running.current?.abort("요청을 중단했어요.") };
 }

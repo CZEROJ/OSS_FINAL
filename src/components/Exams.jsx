@@ -1,49 +1,29 @@
 import { Fragment, useState } from "react";
-import { useStoredState } from "./useStoredState";
-import { useQnetSync } from "./useQnetSync";
+
+
+import { StickyToolbar } from "./StickyToolbar";
 import { Segments } from "./ui";
-import { dateKey, dDay } from "../data/planner";
-import { registrationEvents } from "../../shared/qnetEvents.js";
+import { dateKey, dDay, formatTodoDate } from "../data/planner";
+
 
 const pageSize = 10;
-const tabs = ["남은 일정", "전체 일정", "관심 목록"];
+const tabs = ["전체 일정", "남은 일정", "관심 목록"];
 
 function ScheduleDates({ dates }) {
   const { start, end } = dates ?? {};
   const first = start || end;
   return <div className="exam-date-range">
-    {first ? <time dateTime={first}>{first}</time> : <span className="muted">미등록</span>}
-    {start && end && start !== end && <> ~ <time dateTime={end}>{end}</time></>}
+    {first ? <time dateTime={first}>{formatTodoDate(first)}</time> : <span className="muted">미등록</span>}
+    {start && end && start !== end && <> – <time dateTime={end}>{formatTodoDate(end)}</time></>}
   </div>;
 }
 
-export function Exams({ events, setEvents }) {
-  const { status, retry } = useQnetSync(setEvents);
-  const [eventEdits] = useStoredState("planner-calendar-event-edits", {});
-  const [favorites, setFavorites] = useStoredState("planner-favorites", []);
+export function Exams({ all, status, retry, favorites, setFavorites }) {
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState(tabs[0]);
+  const [tab, setTab] = useState("전체 일정");
   const [sort, setSort] = useState("날짜순");
   const [page, setPage] = useState(1);
   const today = dateKey(new Date());
-  const periods = new Map();
-  for (const event of registrationEvents(events)) {
-    if (event.source !== "qnet" || eventEdits[event.id]?.hidden) continue;
-    const id = event.id.replace(/-(start|end)$/, "");
-    const period = periods.get(id) || { id, name: event.title.replace(/ (시작|마감)$/, ""), host: "한국산업인력공단 (Q-Net)" };
-    if (event.phase.endsWith("-end")) {
-      period.end = event.date;
-    } else {
-      period.start = event.date;
-    }
-    period.examDates ??= event.examDates;
-    period.resultDates ??= event.resultDates;
-    periods.set(id, period);
-  }
-  const all = Array.from(periods.values(), period => ({
-    ...period, date: period.end || period.start, deadline: !!period.end,
-    kind: period.start && period.end ? "접수 기간" : period.end ? "접수 마감" : "접수 시작",
-  }));
   const idsFor = exam => [exam.id, exam.id + "-start", exam.id + "-end"];
   const isFavorite = exam => idsFor(exam).some(id => favorites.includes(id));
   const interest = all.filter(isFavorite);
@@ -70,41 +50,53 @@ export function Exams({ events, setEvents }) {
     setFavorites(previous => ids.some(id => previous.includes(id)) ? previous.filter(value => !ids.includes(value)) : [...previous, exam.id]);
   }
   return <>
-    {status !== "success" && <div className="inline" role="status">
-      {status === "loading" ? "Q-Net 일정을 불러오는 중입니다." : <>Q-Net 접수 일정을 모두 불러오지 못했습니다. <button className="soft" onClick={retry}>다시 불러오기</button></>}
-    </div>}
-    <div className="exams-tools">
-      <Segments label="자격증 보기" options={tabs} selected={tab} onChange={value => { setTab(value); setPage(1); }} />
-      <div className="inline exam-filters">
-        <input type="search" aria-label="자격증 검색" placeholder="자격증 또는 주관사 검색" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
-        <select aria-label="일정 정렬" value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}><option>날짜순</option><option>이름순</option></select>
+    <StickyToolbar className="exams-tools">
+      <div className="exam-view-tools">
+        <Segments underline label="자격증 보기" options={tabs} selected={tab} onChange={value => { setTab(value); setPage(1); }} />
+        <button type="button" className="exam-refresh" aria-label="자격증 일정 새로고침" onClick={retry} disabled={status === "loading"}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 5v5h-5M19.6 10a8 8 0 1 0-.8 6" />
+          </svg>
+        </button>
       </div>
-    </div>
+      <div className="exam-filters">
+        <label className="exam-search">
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg>
+          <input type="search" aria-label="자격증 검색" placeholder="자격증 또는 주관사 검색" value={query} onChange={event => { setQuery(event.target.value); setPage(1); }} />
+        </label>
+        <Segments underline label="일정 정렬" options={["날짜순", "이름순"]} selected={sort} onChange={value => { setSort(value); setPage(1); }} />
+      </div>
+    </StickyToolbar>
     <div className="card table-wrap exams-table">
-      <div className="exams-table-scroll" role="region" aria-label="자격증 일정 표" tabIndex={0}>
+      <div className="exams-table-scroll" role="region" aria-label="자격증 접수 일정" tabIndex={0}>
         <table aria-label="자격증 일정">
-          <thead><tr>{["자격증명", "원서접수 기간", "시험일", "합격자 발표일", "관리"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
-          <tbody>{pageRows.map(exam => <tr key={exam.id}>
-            <td><div className="exam-name">
-              <button className="bookmark" aria-label={`${exam.name} 관심 등록`} aria-pressed={isFavorite(exam)} onClick={() => toggle(exam)}>{isFavorite(exam) ? "★" : "☆"}</button>
-              <div><h3>{exam.name}</h3><small>{exam.host || "주관사 미등록"}</small></div>
-            </div></td>
-            <td>
-              <div className="schedule-date">
-                <div className="schedule-date-heading">
-                  <span className={exam.deadline ? "deadline-label" : "muted"}>{exam.kind}</span>
-                  <span className="pill">{dDay(exam.date, today)}</span>
+          <thead><tr>{["자격증명", "원서접수 기간", "시험일", "합격 발표일"].map(label =>
+            <th key={label} scope="col" colSpan={label === "원서접수 기간" ? 2 : 1}>{label}</th>)}</tr></thead>
+          <tbody>{pageRows.map(exam => {
+            const parts = exam.name.match(/^(.+) · (.+) · (필기|실기) 원서접수$/);
+            const monthUrl = exam.date ? `#todo?view=month&date=${exam.date}` : null;
+            return <tr key={exam.id} className={monthUrl ? "exam-linked-row" : undefined}
+              onClick={event => {
+                if (monthUrl && !event.target.closest("a, button")) window.location.hash = monthUrl;
+              }}>
+              <td><div className="exam-name">
+                <button className="bookmark" aria-label={exam.name + " 관심 등록"} aria-pressed={isFavorite(exam)}
+                  onClick={() => toggle(exam)}>{isFavorite(exam) ? "★" : "☆"}</button>
+                <div><strong>{monthUrl
+                  ? <a href={monthUrl} aria-label={exam.name + " 월간 캘린더에서 보기"}>{parts ? parts[1] : exam.name}</a>
+                  : parts ? parts[1] : exam.name}</strong>
+                  {parts && <small>{parts[2]} · {parts[3]}</small>}
                 </div>
-                <div>
-                  {exam.start && exam.end && <><time dateTime={exam.start}>{exam.start}</time> ~ </>}
-                  {exam.date ? <time dateTime={exam.date}>{exam.date}</time> : "미등록"}
-                </div>
-              </div>
-            </td>
-            <td><ScheduleDates dates={exam.examDates} /></td>
-            <td><ScheduleDates dates={exam.resultDates} /></td>
-            <td><a className="soft" href={`#calendar?date=${exam.date}`}>Open Calendar</a></td>
-          </tr>)}</tbody>
+              </div></td>
+              <td className="exam-countdown"><span className="pill">{dDay(exam.date, today)}</span></td>
+              <td><div className="schedule-date">
+                <ScheduleDates dates={{ start: exam.start, end: exam.end }} />
+                {(!exam.start || !exam.end) && <span>{exam.end ? "마감" : "시작"}</span>}
+              </div></td>
+              <td><ScheduleDates dates={exam.examDates} /></td>
+              <td><ScheduleDates dates={exam.resultDates} /></td>
+            </tr>;
+          })}</tbody>
         </table>
       </div>
       <footer><span>{shown.length ? `총 ${shown.length}건 · 관심 ${interest.length}건` : emptyMessage}</span></footer>

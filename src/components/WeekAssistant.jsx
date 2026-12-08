@@ -2,8 +2,35 @@ import { useEffect, useRef, useState } from "react";
 import spark from "../assets/gemini-spark.svg";
 import "./WeekAssistant.css";
 
-export function WeekAssistant({ agent }) {
-  const [open, setOpen] = useState(false);
+function ChatReply({ turn, log }) {
+  const visual = useRef(null);
+  const [animate] = useState(() => turn.status === "pending" &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const reveal = animate && turn.status === "done";
+  useEffect(() => {
+    if (!reveal) return;
+    const letters = Array.from(turn.reply);
+    const duration = Math.min(2600, letters.length * 16);
+    const start = performance.now();
+    let frame;
+    function draw(now) {
+      const panel = log.current;
+      const follow = panel && panel.scrollHeight - panel.scrollTop - panel.clientHeight < 32;
+      const progress = duration ? Math.min(1, (now - start) / duration) : 1;
+      visual.current.textContent = letters.slice(0, Math.ceil(progress * letters.length)).join("");
+      if (follow) panel.scrollTop = panel.scrollHeight;
+      if (progress < 1) frame = requestAnimationFrame(draw);
+    }
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [reveal, turn.reply, log]);
+  return <p data-status={turn.status}>{turn.status === "pending"
+    ? <>응답을 준비하고 있어요<span className="week-chat-dots" aria-hidden="true">…</span></>
+    : reveal ? <><span className="week-chat-sr">{turn.reply}</span><span ref={visual} aria-hidden="true" /></> : turn.reply}</p>;
+}
+
+export function WeekAssistant({ agent, open, setOpen }) {
+  const turns = agent.turns;
   const [input, setInput] = useState("");
   const launcher = useRef(null);
   const composer = useRef(null);
@@ -39,15 +66,15 @@ export function WeekAssistant({ agent }) {
         </button>
       </header>
       <div ref={log} className="week-chat-log" role="log" aria-label="Gemini 대화" aria-live="polite" aria-relevant="additions text">
-        {!agent.turns.length && <div className="week-chat-empty">
+        {!turns.length && <div className="week-chat-empty">
           <img src={spark} alt="" /><p>이번 주 할 일, 어떻게 정리할까요?</p>
         </div>}
-        {agent.turns.map(turn => <div key={turn.id} className="week-chat-turn">
+        {turns.map(turn => <div key={turn.id} className="week-chat-turn">
           <p className="week-chat-user" aria-label="나">{turn.message}</p>
           <div className="week-chat-answer">
             <img src={spark} alt="Gemini" />
             <div>
-              <p data-status={turn.status}>{turn.status === "pending" ? "응답을 준비하고 있어요…" : turn.reply}</p>
+              <ChatReply turn={turn} log={log} />
               {!!turn.changes?.length && <small>Todo 변경 {turn.changes.length}건</small>}
             </div>
           </div>
