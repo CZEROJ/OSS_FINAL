@@ -1,4 +1,5 @@
 export const dateKey = date => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(date);
+export const formatTodoDate = date => date.replace(/^\d{2}(\d{2})-(\d{2})-(\d{2})$/, "$1.$2.$3");
 export function todoDate(todo) {
   if (todo.date === null) return null;
   return todo.date || (todo.createdAt && dateKey(new Date(todo.createdAt)));

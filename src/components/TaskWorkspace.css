@@ -4,11 +4,9 @@
 .dark .day-plan { --plan-charcoal:#626262; --plan-pearl:#efefef; }
 .day-plan header { display:flex; align-items:center; justify-content:space-between; padding:18px; gap:8px; }
 .day-plan h2 { margin:0; font-size:clamp(20px, 2vw, 28px); line-height:1.25; letter-spacing:-.04em; }
-.plan-date { display:inline-flex; align-items:baseline; gap:8px; white-space:nowrap; }
-.plan-date > span { font:600 clamp(23px, 2.2vw, 30px)/1.2 var(--font-ui); font-variant-numeric:tabular-nums; letter-spacing:.06em; }
-.plan-date small { font:600 14px/1.2 var(--font-ui); letter-spacing:0; }
+.day-plan .block-toolbar { justify-content:flex-end; }
 .day-plan small,.plan-hour span { color:var(--muted); font-variant-numeric:tabular-nums; }
-.plan-scroll { max-height:min(66vh,660px); overflow:auto; }
+.plan-scroll { max-height:max(64px, calc(min(66vh, 660px) - 128px)); overflow:auto; }
 .plan-grid { position:relative; }
 .plan-hour { height:64px; box-sizing:border-box; border-top:1px solid var(--border); padding:4px 8px; font-size:11px; }
 .plan-block {
@@ -74,7 +72,19 @@
 .duration-options [aria-pressed=true] { background:var(--selected); border-color:var(--accent); }
 @media(max-width:1000px){.task-workspace-layout {grid-template-columns:minmax(0,1fr);}}
 @media (min-width:1001px) {
-  .day-plan { display: flex; flex-direction: column; height: clamp(390px, 72vh, 724px); align-self: start; }
+  .day-plan { display: flex; flex-direction: column; height: calc(clamp(390px, 72vh, 724px) - 128px); align-self: start; }
   .plan-scroll { flex: 1; min-height: 0; max-height: none; }
 }
 
+.plan-drop-slot { position:absolute; z-index:1; left:50px; right:4px; pointer-events:none; box-sizing:border-box; border:1px dashed var(--brand-accent); background:color-mix(in srgb,var(--brand-accent) 15%,var(--surface)); padding-inline:6px; font-size:12px; color:var(--ink); }
+.week-move-flight > .task-sheet.week-move-card, .plan-drop-preview {
+  outline:2px solid var(--brand-accent);
+  outline-offset:-1px;
+  color:var(--ink);
+  background-color:var(--surface);
+}
+.week-move-card [data-plan-task] .week-task-title,
+.plan-drop-preview .plan-block-title { color:var(--ink); }
+.plan-drop-preview { position:fixed; pointer-events:none; }
+.plan-drop-preview .plan-resize { background:var(--brand-accent); height:3px; }
+.plan-flight-cursor { position:fixed; width:18px; height:24px; z-index:13; pointer-events:none; background:url("../assets/week-move-cursor.svg") top left / contain no-repeat; filter:drop-shadow(0 1px 2px #0005); }

@@ -8,6 +8,9 @@ function boardRows(board) {
   for (const row of board.querySelectorAll(".week-day .week-task[data-task-id]")) {
     rows.set(rowKey(row.closest(".week-day").dataset.date, row.dataset.taskId), row);
   }
+  for (const row of board.querySelectorAll("[data-plan-day] [data-plan-task]")) {
+    rows.set(rowKey(row.closest("[data-plan-day]").dataset.planDay,row.dataset.planTask),row);
+  }
   return rows;
 }
 
@@ -26,7 +29,14 @@ function captureMoves(board, changes) {
   for (const [key, destination] of destinations) {
     const row = rows.get(key);
     if (row && row.dataset.lifted !== "true") {
-      sources.push({ destination, from: row.getBoundingClientRect(), card: row.cloneNode(true) });
+      let card = row.cloneNode(true);
+      if (row.hasAttribute("data-plan-task")) {
+        const sheet = document.createElement("div");
+        sheet.className = "original-todo task-sheet";
+        sheet.append(card);
+        card = sheet;
+      }
+      sources.push({ destination, from: row.getBoundingClientRect(), card });
     }
   }
   return sources;
@@ -45,6 +55,31 @@ function flightPath(from, to, distance) {
   const cx = (from.left + to.left) / 2 + direction * dy / distance * bend * 2;
   const cy = (from.top + to.top) / 2 - direction * dx / distance * bend * 2;
   return `path("M ${from.left} ${from.top} Q ${cx} ${cy} ${to.left} ${to.top}")`;
+}
+
+export function playCardFlight(layer, card, from, to, delay = 0) {
+  const distance = Math.max(1, Math.hypot(to.left - from.left, to.top - from.top));
+  const flight = document.createElement("div");
+  flight.className = "week-move-flight";
+  flight.style.offsetPath = flightPath(from, to, distance);
+  if (!flight.style.offsetPath) return;
+  const duration = Math.round(1500 + Math.min(480, distance * .65));
+  flight.style.setProperty("--from-width", from.width + "px");
+  flight.style.setProperty("--to-width", to.width + "px");
+  flight.style.setProperty("--travel-time", duration + "ms");
+  flight.style.setProperty("--travel-delay", delay + "ms");
+  card.classList.add("week-move-card");
+  card.removeAttribute("data-task-id");
+  const cursor = document.createElement("span");
+  cursor.className = "week-move-cursor";
+  flight.append(card, cursor);
+  layer.append(flight);
+  const travel = flight.getAnimations?.().find(animation => animation.animationName === "week-carry");
+  if (!travel) {
+    flight.remove();
+    return;
+  }
+  return { flight, travel, duration };
 }
 
 function playMoves(board, layer, sources, controller) {
@@ -82,28 +117,11 @@ function playMoves(board, layer, sources, controller) {
   try { layer.showPopover?.(); } catch { stop(); return; }
   const stagger = Math.min(125, 480 / Math.max(1, flights.length - 1));
   let lastArrival = 0;
-  flights.forEach(({ card, from, to, target, distance }, index) => {
-    const flight = document.createElement("div");
-    flight.className = "week-move-flight";
-    flight.style.offsetPath = flightPath(from, to, distance);
-    if (!flight.style.offsetPath) return;
-    const duration = Math.round(1500 + Math.min(480, distance * .65));
+  flights.forEach(({ card, from, to, target }, index) => {
     const delay = Math.round(stagger * index);
-    flight.style.setProperty("--from-width", from.width + "px");
-    flight.style.setProperty("--to-width", to.width + "px");
-    flight.style.setProperty("--travel-time", duration + "ms");
-    flight.style.setProperty("--travel-delay", delay + "ms");
-    card.classList.add("week-move-card");
-    card.removeAttribute("data-task-id");
-    const cursor = document.createElement("span");
-    cursor.className = "week-move-cursor";
-    flight.append(card, cursor);
-    layer.append(flight);
-    const travel = flight.getAnimations?.().find(animation => animation.animationName === "week-carry");
-    if (!travel) {
-      flight.remove();
-      return;
-    }
+    const move = playCardFlight(layer, card, from, to, delay);
+    if (!move) return;
+    const { flight, travel, duration } = move;
     lastArrival = Math.max(lastArrival, delay + duration);
     arrivals.set(target, (arrivals.get(target) ?? 0) + 1);
     target.dataset.weekLanding = "";
@@ -149,7 +167,7 @@ export class WeekMoveSheet extends Component {
   }
 
   render() {
-    return <section className="weekly-sheet" aria-label="주간 할 일" ref={this.board}>
+    return <section className="weekly-sheet" aria-label={this.props.label || "주간 할 일"} ref={this.board}>
       {this.props.children}
       <div className="week-move-layer" ref={this.layer} popover="manual" inert aria-hidden="true" />
     </section>;

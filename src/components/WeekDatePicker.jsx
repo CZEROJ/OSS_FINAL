@@ -1,10 +1,11 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { monthDates, moveMonth } from "../data/weekTasks";
 
 const weekdays = ["월", "화", "수", "목", "금", "토", "일"];
 
-export function WeekDatePicker({ today, value, onSelect, allowClear = false, label, taskTitle, calendarStyle = false }) {
+export function WeekDatePicker({ today, value, onSelect, weekDates, allowClear = false, label, taskTitle, calendarStyle = false }) {
   const dialog = useRef(null);
+  const id = useId();
   const trigger = useRef(null);
   const [month, setMonth] = useState(() => (value || today).slice(0, 7));
   const [year, monthNumber] = month.split("-").map(Number);
@@ -12,35 +13,32 @@ export function WeekDatePicker({ today, value, onSelect, allowClear = false, lab
 
   function open() {
     setMonth((value || today).slice(0, 7));
-    dialog.current.showModal();
+  }
+
+  function close() {
+    dialog.current.hidePopover();
+    trigger.current.focus();
   }
 
   function choose(date) {
     onSelect(date);
-    dialog.current.close();
+    close();
   }
 
-  const triggerStyle = !label || calendarStyle ? "weekly-date-icon" : "soft";
+  const name = `${taskTitle || "할 일"} 날짜 선택, ${label || value || "미지정"}`;
   return <>
-    <button ref={trigger} className={label ? triggerStyle + " weekly-date-label" : triggerStyle} type="button" aria-haspopup="dialog"
-      aria-label={`${taskTitle || "할 일"} 날짜 선택, ${label || value}`} onClick={open}>
-      {label || <svg aria-hidden="true" width="30" height="30" viewBox="0 0 32 32">
-        <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-          <rect x="4" y="6" width="24" height="23" rx="4" />
-          <path d="M10 3.5v5M22 3.5v5M4 12h24" />
-        </g>
-        <text x="16" y="25" textAnchor="middle" fill="currentColor" fontSize="13" fontWeight="700">{Number(value.slice(-2))}</text>
-      </svg>}
+    <button ref={trigger} className={calendarStyle ? "quick-trigger" : "soft weekly-date-label"} type="button"
+      popoverTarget={id} aria-haspopup="dialog" aria-label={name} title={calendarStyle ? undefined : name} data-active={Boolean(value)} onClick={open}>
+      {calendarStyle ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+        <rect x="3.5" y="5.5" width="17" height="15" rx="3" /><path d="M7.5 3.5v4m9-4v4m-13 3h17" />
+      </svg> : label}
     </button>
-    <dialog ref={dialog} className="weekly-date-dialog" aria-label="할 일 날짜 선택"
-      onClose={() => trigger.current?.focus()}
-      onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}>
-      <div className="weekly-date-content">
-        <button type="button" className="weekly-date-close" aria-label="달력 닫기" onClick={() => dialog.current.close()}>
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-            <path d="m4 4 8 8m0-8-8 8" />
-          </svg>
-        </button>
+    <div id={id} ref={dialog} popover="auto" role="dialog" className="quick-panel quick-calendar" aria-label="할 일 날짜 선택">
+      {weekDates ? <div className="weekly-month-grid">
+        {weekDates.map((date, index) => <button key={date} type="button"
+          aria-label={weekdays[index] + "요일 " + date} aria-pressed={date === value}
+          aria-current={date === today ? "date" : undefined} onClick={() => choose(date)}>{weekdays[index]}</button>)}
+      </div> : <>
         <div className="weekly-month-heading">
           <button type="button" aria-label="이전 달" onClick={() => setMonth(previous => moveMonth(previous, -1))}>‹</button>
           <strong aria-live="polite">{year}년 {monthNumber}월</strong>
@@ -53,13 +51,12 @@ export function WeekDatePicker({ today, value, onSelect, allowClear = false, lab
             style={index === 0 ? { gridColumnStart: firstColumn } : undefined}
             onClick={() => choose(date)}>{index + 1}</button>)}
         </div>
-        <div className="weekly-month-actions">
-          <button type="button" className="soft weekly-month-today" onClick={() => choose(today)}>오늘</button>
-          {allowClear && <button type="button" className="soft" disabled={!value} onClick={() => choose(null)}>날짜 지정 해제</button>}
-          <button type="button" className="soft" onClick={() => dialog.current.close()}>닫기</button>
+        <div className="quick-panel-actions weekly-month-actions">
+          {allowClear && <button type="button" disabled={!value} onClick={() => choose(null)}>해제</button>}
+          <button type="button" onClick={() => choose(today)}>오늘</button>
         </div>
-      </div>
-    </dialog>
+      </>}
+    </div>
   </>;
 }
 

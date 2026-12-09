@@ -1,14 +1,19 @@
+import { WeeklyTitleForm } from "./EditableTitle";
 import { useContext, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Context } from "./context/TodoContext";
-import { scheduledDates, weekOffsetForDate, weekTasks, weekTaskDone, weekTaskTitle } from "../data/weekTasks";
+import { scheduledDates, weekTasks, weekTaskDone, weekTaskTitle } from "../data/weekTasks";
+import { dateKey, formatTodoDate } from "../data/planner";
 import { sortTodoRows } from "../data/todoOrder";
 import { weekLabel } from "../data/stats";
 import { DeleteTaskButton } from "./DeleteTaskButton";
 import { ImportancePicker } from "./ImportancePicker";
+import { QuickAddOptions, TaskDetails } from "./QuickAddOptions";
 import { WeekDatePicker } from "./WeekDatePicker";
 import { TodoOrderGrip, TodoSort } from "./TodoOrderControls";
 import { useTodoReorder } from "./useTodoReorder";
 import { WeekMoveSheet } from "./WeekMoveSheet";
+import { DeadlineCard, WeeklyAssignments } from "./LearningPages";
 import "./Dashboard.css";
 
 const weekdays = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
@@ -61,19 +66,10 @@ function WeekTask({ todo, day, checked, dispatch, date, all = false, today, date
     }
   }
   const canReorder = all && Boolean(orderIds) && !checked;
-  if (draft !== null) return <form className="week-task-edit" onSubmit={event => {
-    event.preventDefault();
-    if (!draft.trim()) return;
-    dispatch({ type: "EDIT", all, day: day && todo.parts?.some(p => p.date === day && p.title) ? day : undefined, payload: { id: todo.id, task: draft.trim() } });
+  if (draft !== null) return <WeeklyTitleForm initialTitle={draft} onCancel={() => setDraft(null)} onSave={task => {
+    dispatch({ type:"EDIT", all, day:day && todo.parts?.some(p => p.date === day && p.title) ? day : undefined, payload:{id:todo.id,task} });
     setDraft(null);
-  }}>
-    <input aria-label="할 일 제목 수정" autoFocus value={draft} onFocus={e => e.target.select()}
-      onChange={e => setDraft(e.target.value)} onKeyDown={e => {
-        if (e.key === "Escape" && !e.nativeEvent.isComposing) setDraft(null);
-      }} />
-    <button disabled={!draft.trim()}>저장</button>
-    <button type="button" onClick={() => setDraft(null)}>취소</button>
-  </form>;
+  }} />;
   const importanceButton = <ImportancePicker value={todo.importance} taskTitle={title}
     onChange={value => dispatch({ type: "SET_IMPORTANCE", id: todo.id, value })} />;
   const deleteButton = <DeleteTaskButton label={title + (day ? " 이 날짜에서 삭제" : " 삭제")}
@@ -95,7 +91,10 @@ function WeekTask({ todo, day, checked, dispatch, date, all = false, today, date
 
     <input type="checkbox" aria-label={title + " 완료"} checked={checked}
       onChange={() => dispatch({ type: "TOGGLE", payload: todo.id, day })} />
-    <button className="week-task-title" aria-label={title + " 수정"} onClick={() => setDraft(title)}>{title}</button>
+    <button type="button" className="title-preview-trigger week-task-title" onClick={() => setDraft(title)}>
+      {title}
+    </button>
+    {all && <TaskDetails todo={todo} />}
     {all ? <div className="all-todo-actions">
       {importanceButton}
       <WeekDatePicker today={today} value={date} label={dateLabel} taskTitle={title} allowClear
@@ -106,13 +105,15 @@ function WeekTask({ todo, day, checked, dispatch, date, all = false, today, date
   </div>;
 }
 
-export function Dashboard({ today, dates, week, setWeek, agentChanges, all = false, sortMode, setSortMode }) {
-  const { todos, dispatch } = useContext(Context);
+export function Dashboard({ today, dates, week, setWeek, agentChanges, all = false, sortMode, setSortMode, learningDraft }) {
+  const titleInputId = all ? "home-task-title" : "weekly-task-title";
+  const [assignmentsOnly,setAssignmentsOnly] = useState(() => window.location.hash === "#assignments");
+  const { todos, dispatch, assignments } = useContext(Context);
   const [weekday, setWeekday] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [importance, setImportance] = useState(null);
-  const date = all ? selectedDate : dates[weekday] ?? today;
-  const [title, setTitle] = useState("");
+  const [options, setOptions] = useState(() => learningDraft ? {note:learningDraft.url} : {});
+  const date = all ? selectedDate : dates[weekday] ?? (dates.includes(today) ? today : dates[0]);
+  const [title, setTitle] = useState(() => learningDraft ? learningDraft.title + " 살펴보기" : "");
   const reorder = useTodoReorder(dispatch);
   const [hover, setHover] = useState(null);
   function transfer(id, from, to, before, copy) {
@@ -126,43 +127,54 @@ export function Dashboard({ today, dates, week, setWeek, agentChanges, all = fal
       setSelectedDate(date);
       return;
     }
-    setWeek(weekOffsetForDate(today, date));
-    setWeekday((new Date(date).getUTCDay() + 6) % 7);
+    setWeekday(dates.indexOf(date));
   }
 
   function add(event) {
     event.preventDefault();
     if (!title.trim()) return;
-    dispatch({ type: "ADD", payload: { id: crypto.randomUUID(), task: title.trim(), date, importance, isCompleted: false } });
+    dispatch({ type: "ADD", payload: { ...options, id: crypto.randomUUID(), task: title.trim(), date, isCompleted: false } });
     setTitle("");
-    setImportance(null);
+    setOptions({});
     if (all) setSelectedDate(null);
     event.currentTarget.elements.task.focus();
   }
 
   const content = <>
     {!all && <nav className="week-switch" aria-label="주 선택">
+      <div className="week-period-controls">
       <button aria-label="이전 주" onClick={() => setWeek(w => w - 1)}>‹</button>
       <span className="week-switch-period" aria-live="polite"><strong>{weekLabel(week)}</strong><span>{dates[0].slice(0, 4)} · {shortDate(dates[0])} – {shortDate(dates[6])}</span></span>
       <button aria-label="다음 주" onClick={() => setWeek(w => w + 1)}>›</button>
+      </div>
+      <label className="assignment-filter"><input type="checkbox" role="switch" checked={assignmentsOnly} onChange={e => setAssignmentsOnly(e.target.checked)} />이번주 과제 일정</label>
     </nav>}
-    <div className={all ? "week-grid all-todo-grid" : "week-grid"}>
+    {!all && <>
+      <WeeklyAssignments dates={dates} visible={assignmentsOnly} />
+    </>}
+    {(all || !assignmentsOnly) && <div className={all ? "week-grid all-todo-grid" : "week-grid"}>
       <form className="weekly-entry" onSubmit={add}>
-        <h2><label htmlFor="weekly-task-title">할 일 입력</label></h2>
-        <input id="weekly-task-title" name="task" placeholder="어떤 일을 할까요?" value={title} onChange={e => setTitle(e.target.value)} required />
+        <h2><label htmlFor={titleInputId}>할 일 입력</label></h2>
+        <div className="weekly-entry-line">
+          <input id={titleInputId} name="task" placeholder="어떤 일을 할까요?" value={title} onChange={e => setTitle(e.target.value)} required />
+        </div>
         <div className="weekly-entry-actions">
-          <WeekDatePicker today={today} value={date} onSelect={chooseDate} allowClear={all} calendarStyle label={all ? date ?? "날짜 미지정" : undefined} />
-          <ImportancePicker value={importance} onChange={setImportance} entry showPrefix={all} />
-          <button className="primary" disabled={!title.trim()}>추가</button>
+          <QuickAddOptions values={options} onChange={(key, value) => setOptions(previous => ({ ...previous, [key]: value }))} >
+            <WeekDatePicker today={today} value={date} onSelect={chooseDate} weekDates={all ? undefined : dates} allowClear={all} calendarStyle />
+          </QuickAddOptions>
+          <button type="submit" className="weekly-submit" disabled={!title.trim()}>할 일 추가</button>
         </div>
       </form>
       {all ? <section className="week-day" aria-label="전체 할 일">
         <div className="all-todo-sort"><TodoSort value={sortMode} onChange={setSortMode} allowDate /></div>
         <div className="week-lines" data-todo-order-list>
+          {reorder.preview && createPortal(<div aria-hidden="true" className="week-task-flight" data-order-flight="" style={reorder.preview.style}>
+            <span>⠿</span>{allRows.find(todo => todo.id === reorder.preview.id)?.task}
+          </div>,document.querySelector(".app"))}
           {allRows.map(todo => {
             const assigned = scheduledDates(todo);
             return <WeekTask key={todo.id} all today={today} todo={todo} date={assigned[0] ?? null}
-              dateLabel={assigned.join(", ") || "날짜 미지정"} checked={!!todo.isCompleted} dispatch={dispatch}
+              dateLabel={assigned.map(formatTodoDate).join(", ") || "날짜 미지정"} checked={!!todo.isCompleted} dispatch={dispatch}
               reorder={reorder} orderIds={allOrderIds} />;
           })}
           {!todos.length && <p className="all-todo-empty muted">등록된 할 일이 없습니다.</p>}
@@ -170,16 +182,19 @@ export function Dashboard({ today, dates, week, setWeek, agentChanges, all = fal
       </section> : dates.map((date, i) => {
         const done = todo => weekTaskDone(todo, date);
         const rows = weekTasks(todos, date);
+        const deadlines = assignments.filter(item => dateKey(new Date(item.due)) === date);
         return <section className="week-day" key={date} aria-label={date + " 할 일"}
           data-date={date} data-drag-over={hover?.to === date}>
           <h2><span className="week-day-label"><span aria-current={date === today ? "date" : undefined}>{weekdays[i]}</span>{date === today && <span className="week-today-label">오늘</span>}</span><time dateTime={date}>{shortDate(date)}</time></h2>
-          <div className="week-lines">{rows.map((todo, index) =>
+          <div className="week-lines">
+            {deadlines.map(item => <DeadlineCard key={item.id} item={item} />)}
+            {rows.map((todo, index) =>
             <WeekTask key={todo.id} todo={todo} day={todo.backlog && Array.isArray(todo.parts) ? date : undefined}
               checked={done(todo)} dispatch={dispatch} dates={dates} date={date} rows={rows} index={index}
               transfer={transfer} onHover={setHover} insertBefore={hover?.to === date && hover.before === String(todo.id)} />)}</div>
         </section>;
       })}
-    </div>
+    </div>}
   </>;
 
   if (all) return <section className="weekly-sheet" aria-label="전체 보기">{content}</section>;

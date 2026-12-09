@@ -18,6 +18,30 @@ const tasks = [
 const request = (generate, options = {}) => runWeekTurn({
   todos: tasks, dates, today, message: "주간 요청", history: [], signal: new AbortController().signal, generate, ...options,
 });
+test("밥먹기 12~1시 추가는 목록과 시간표를 함께 저장하며 기존 할 일을 재사용한다", async () => {
+  const message = "밥먹기 12~1시로 추가해줘";
+  const generate = () => assert.fail("명시한 시간대의 추가는 모델의 완료 문구에 의존하지 않는다");
+  const created = await request(generate,{message});
+  const task = created.todos.find(t => t.task === "밥먹기");
+  assert.deepEqual(created.blocks.map(b => [b.task,b.day,b.start,b.end]),[[task.id,today,720,780]]);
+  const reused = await request(generate,{message,todos:created.todos});
+  assert.equal(reused.todos.length,created.todos.length);
+  assert.equal(reused.blocks[0].task,task.id);
+  await assert.rejects(request(generate,{message,blocks:created.blocks}),/다른 블록/);
+});
+
+test("오늘 블록 생성과 시간 변경은 같은 할 일과 블록을 유지하고 충돌 시 저장하지 않는다", async () => {
+  const schedule = args => [{functionCall:{name:"schedule_today_block",args:{...args,reply:"완료"}}}];
+  const first = await request(() => schedule({title:"발표 준비",start:840,end:900}));
+  const block = first.blocks[0];
+  assert.equal(first.todos.find(task => task.id === block.task).task,"발표 준비");
+  const options = {todos:first.todos,blocks:first.blocks};
+  const resized = await request(() => schedule({blockId:block.id,start:840,end:930}),options);
+  assert.deepEqual(resized.blocks,[{...block,end:930}]);
+  await assert.rejects(request(({steps}) => steps.length ? [{text:"시간 충돌"}] :
+    schedule({title:"추가 공부",start:870,end:915}),options),/다른 블록/);
+  assert.equal(first.blocks[0].end,900);
+});
 function edit(edits, reply) {
   const calls = [];
   for (const { op, ...task } of edits) {

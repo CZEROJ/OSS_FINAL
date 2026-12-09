@@ -1,0 +1,34 @@
+.github-dialog {
+  --profile-gap:20px;
+  position:fixed; inset:calc(var(--header) + var(--profile-gap)) 12px auto auto; margin:0; padding:0;
+  width:min(480px,calc(100vw - 24px)); max-height:calc(100dvh - var(--header) - var(--profile-gap) - 12px);
+  overflow:auto; overscroll-behavior:contain; text-align:start; color:var(--ink);
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  box-shadow:0 8px 24px #0003;
+}
+@supports (position-area:bottom) {
+  .github-dialog { inset:auto; position-area:bottom span-left; justify-self:end; margin-top:var(--profile-gap); }
+}
+.github-dialog > div { padding:clamp(16px,3vw,26px); }
+.github-dialog header,.github-identity,.github-body li { display:flex; align-items:center; gap:12px; }
+.github-dialog header,.github-body li { justify-content:space-between; }
+.github-dialog header button { width:36px; height:36px; font-size:22px; }
+.github-dialog h2 { margin:0; font-size:20px; }
+.github-body { display:grid; gap:16px; padding-top:12px; overflow-wrap:anywhere; }
+.github-identity img { border-radius:50%; }
+.github-identity strong,.github-identity a { display:block; }
+.github-body a { color:var(--brand-accent); }
+.github-body a:hover { text-decoration:underline; }
+.github-body p,.github-body small,.github-counts dt { color:var(--muted); font-size:13px; }
+.github-counts { display:grid; grid-template-columns:repeat(3,1fr); margin:0; padding:12px; background:var(--soft); border-radius:8px; }
+.github-counts dd { margin:4px 0 0; font-size:19px; font-weight:700; }
+.github-body h3 { margin:0 0 6px; font-size:15px; }
+.github-activity { display:grid; grid-auto-flow:column; grid-template-rows:repeat(7,7px); grid-auto-columns:minmax(0,1fr); gap:3px; margin-top:8px; }
+.github-activity span { background:var(--soft); border-radius:2px; }
+.github-activity [data-level="1"] { background:#a9ddb3; }
+.github-activity [data-level="2"] { background:#63b87e; }
+.github-activity [data-level="3"] { background:#318554; }
+.github-activity [data-level="4"] { background:#186138; }
+.github-body ul { list-style:none; padding:0; margin:0; }
+.github-body li { min-height:38px; border-bottom:1px solid var(--border); }
+.github-body li small { flex:none; }

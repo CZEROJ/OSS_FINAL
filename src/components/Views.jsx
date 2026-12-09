@@ -1,9 +1,11 @@
 import { palette, colorValue } from "../data/taskColors";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { Icon } from "./ui";
+import { TitlePreview } from "./TitlePreview";
+import { EditableTitle } from "./EditableTitle";
 import { useStoredState } from "./useStoredState";
-import { useQnetSync } from "./useQnetSync";
 import { Context } from "./context/TodoContext";
 import { eventOnDate } from "../api/qnet";
 import { registrationEvents } from "../../shared/qnetEvents.js";
@@ -32,13 +34,12 @@ const dayKey = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()]
 const toDate = key => new Date(key + "T00:00:00");
 const moveDay = (date, offset) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset);
 
-export function Calendar({ events, setEvents, initialDate, add }) {
+export function Calendar({ events, setEvents, eventEdits, setEventEdits, initialDate, add }) {
   const today = dateKey(new Date());
   const initial = /^\d{4}-\d{2}-\d{2}$/.test(initialDate) && dayKey(toDate(initialDate)) === initialDate ? initialDate : today;
   const [selected, select] = useState(initial);
   const [month, setMonth] = useState(() => toDate(initial));
-  const [view, setView] = useState("월간");
-  const { todos: storedTodos, dispatch } = useContext(Context);
+  const { todos: storedTodos, assignments, dispatch } = useContext(Context);
   const [cleared] = useStoredState("planner-calendar-cleared-items", { tasks: [], events: [] });
   const todos = storedTodos.filter(todo => !cleared.tasks.includes(todo.id));
   const [editor, setEditor] = useState(null);
@@ -50,9 +51,7 @@ export function Calendar({ events, setEvents, initialDate, add }) {
   const [dayColors, setDayColors] = useStoredState("calendar-day-colors", {});
   const [dayColor, setDayColor] = useState("default");
   const [recentColors, setRecentColors] = useStoredState("calendar-recent-colors", { text: [], background: [] });
-  useQnetSync(setEvents);
   const [checked, setChecked] = useStoredState("planner-calendar-checked", {});
-  const [eventEdits, setEventEdits] = useStoredState("planner-calendar-event-edits", {});
   const entries = registrationEvents(events);
   const all = entries.map(event => ({ ...event, ...eventEdits[event.id] })).filter(event => !event.hidden && !cleared.events.includes(event.id));
 
@@ -71,7 +70,9 @@ export function Calendar({ events, setEvents, initialDate, add }) {
     position();
     const observer = new ResizeObserver(position);
     observer.observe(form);
-    form.querySelectorAll("textarea")[editor.focusIndex]?.focus({ preventScroll: true });
+    const titleInput = form.querySelectorAll("textarea")[editor.focusIndex];
+    titleInput?.focus({ preventScroll: true });
+    if (titleInput) titleInput.setSelectionRange(titleInput.value.length, titleInput.value.length);
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
     document.addEventListener("pointerdown", dismissOutside, true);
@@ -85,9 +86,8 @@ export function Calendar({ events, setEvents, initialDate, add }) {
 
   const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
   const monthLength = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const weekStart = moveDay(toDate(selected), -toDate(selected).getDay());
-  const first = view === "주간" ? weekStart : moveDay(monthStart, -monthStart.getDay());
-  const days = Array.from({ length: view === "주간" ? 7 : Math.ceil((monthStart.getDay() + monthLength) / 7) * 7 }, (_, i) => moveDay(first, i));
+  const first = moveDay(monthStart, -monthStart.getDay());
+  const days = Array.from({ length: Math.ceil((monthStart.getDay() + monthLength) / 7) * 7 }, (_, i) => moveDay(first, i));
   function choose(date) {
     setEditor(null);
     setMonth(date);
@@ -95,7 +95,7 @@ export function Calendar({ events, setEvents, initialDate, add }) {
   }
 
   function shift(direction) {
-    choose(view === "주간" ? moveDay(toDate(selected), 7 * direction) : new Date(month.getFullYear(), month.getMonth() + direction, 1));
+    choose(new Date(month.getFullYear(), month.getMonth() + direction, 1));
   }
 
   return <>
@@ -103,10 +103,10 @@ export function Calendar({ events, setEvents, initialDate, add }) {
       <div className="calendar-navigation">
         <div className="date-nav">
           <button aria-label="이전 기간" onClick={() => shift(-1)}><Icon name="cal-0" /></button>
-          <h2 aria-live="polite">{month.getFullYear()}년 {month.getMonth() + 1}월</h2>
+          <h2 aria-live="polite"><time dateTime={dayKey(month).slice(0, 7)}>{month.getMonth() + 1}월</time></h2>
           <button aria-label="다음 기간" onClick={() => shift(1)}><Icon name="cal-1" /></button>
         </div>
-        <button className="calendar-tool-icon" aria-label="오늘로 이동" onClick={() => choose(toDate(today))}>
+        <div className="calendar-actions"><button className="calendar-tool-icon" aria-label="오늘로 이동" onClick={() => choose(toDate(today))}>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <path d="M7 3v4m10-4v4M3 9h18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             <rect x="3" y="5" width="18" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -118,22 +118,19 @@ export function Calendar({ events, setEvents, initialDate, add }) {
             <path d="M6 3h8l4 4v14H6z M14 3v5h4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
             <text x="12" y="16" textAnchor="middle" fill="currentColor" fontSize="5.5" fontWeight="800">PDF</text>
           </svg>
-        </button>
+        </button></div>
       </div>
-      <button type="button" className="calendar-view-toggle" role="switch" aria-label="주간 보기"
-        aria-checked={view === "주간"} onClick={() => { setView(view === "월간" ? "주간" : "월간"); setEditor(null); }}>
-        <span aria-hidden="true">월간</span><span aria-hidden="true">주간</span>
-      </button>
     </div>
     <section className="card calendar-board" aria-label="일정 달력">
       <div className="calendar-sheet">
         <div className="weekday-grid">{weekdays.map(day => <span key={day}>{day}</span>)}</div>
-        <div className={view === "주간" ? "days-grid week" : "days-grid"}>{days.map(date => {
+        <div className="days-grid">{days.map(date => {
           const key = dayKey(date);
-          const tasks = todos.filter(todo => !todo.backlog && todoDate(todo) === key);
-          const deadlines = todos.filter(todo => todo.date !== null && todo.dueDate === key);
+          const tasks = todos.filter(todo => !todo.assignment && !todo.backlog && todoDate(todo) === key);
+          const deadlines = [...todos.filter(todo => todo.date !== null && todo.dueDate === key),
+            ...assignments.filter(item => dateKey(new Date(item.due)) === key).map(item => ({id:"lms:"+item.id, task:item.title, assignment:item}))];
           const scheduled = [
-            ...todos.filter(todo => todo.backlog && todo.date !== null).flatMap(todo => (todo.parts || []).filter(part => part.date === key).map((part, i) => ({
+            ...todos.filter(todo => !todo.assignment && todo.backlog && todo.date !== null).flatMap(todo => (todo.parts || []).filter(part => part.date === key).map((part, i) => ({
               id: "part-" + todo.id + "-" + i, taskId: todo.id, partIndex: i, minutes: part.minutes, color: todo.color, text: part.title || todo.task, time: part.minutes + "분", done: part.done,
             }))),
             ...all.filter(item => eventOnDate(item, key)).map(item => ({
@@ -161,7 +158,9 @@ export function Calendar({ events, setEvents, initialDate, add }) {
             setSelectedRows(null);
             setDayColor(dayColors[key] || "default");
             const anchor = event.currentTarget.closest(".calendar-cell");
-            const trigger = event.target.closest("button") ?? anchor.querySelector(".cell-add");
+            const popup = event.currentTarget.closest("[popover]");
+            const trigger = popup?.previousElementSibling ?? event.target.closest("button") ?? anchor.querySelector(".cell-add");
+            (popup ?? event.currentTarget.popoverTargetElement)?.hidePopover();
             setEditor({
               date: key, anchor, trigger, focusIndex, originalIds: tasks.map(item => item.id), scheduled,
             });
@@ -183,7 +182,7 @@ export function Calendar({ events, setEvents, initialDate, add }) {
                 else setEvents(previous => title ? previous.map(item => item.id === id ? { ...item, ...fields } : item) : previous.filter(item => item.id !== id));
                 if (title) setChecked(previous => ({ ...previous, [id]: row.isCompleted }));
               } else if (!title) {
-                dispatch({ type: "DELETE", payload: original.taskId });
+                dispatch({ type: "EDIT_PART", id: original.taskId, day: key, index: original.partIndex, remove: true });
               } else {
                 dispatch({ type: "EDIT_PART", id: original.taskId, day: key, index: original.partIndex,
                   minutes: Number(row?.minutes), title, color: row?.color, done: row?.isCompleted });
@@ -215,7 +214,11 @@ export function Calendar({ events, setEvents, initialDate, add }) {
             onDoubleClick={e => { if (e.target === e.currentTarget) edit(e); }}>
             <button className="cell-add" aria-label={key + " 할 일 추가"} aria-expanded={editing} aria-current={key === today ? "date" : undefined} onClick={e => edit(e)}><b>{date.getDate()}</b><span aria-hidden="true">＋</span></button>
             {deadlines.map(todo => <div className="calendar-task-block calendar-deadline" key={todo.id}>
-              <span>{todo.task}</span><strong>마감</strong>
+              <TitlePreview title={todo.task} className="scheduled-title" onClick={() => select(key)}>
+                {todo.assignment && <><span>{todo.assignment.course}</span>
+                  <time dateTime={todo.assignment.due}>{new Date(todo.assignment.due).toLocaleString("ko-KR", {timeZone:"Asia/Seoul"})} 마감</time>
+                  {todo.assignment.url && <a href={todo.assignment.url} target="_blank" rel="noreferrer">LMS에서 보기</a>}</>}
+              </TitlePreview><strong>마감</strong>
             </div>)}
             {editing && <form ref={editorForm} className="cell-editor" role="dialog" aria-labelledby="calendar-editor-date" onSubmit={save} onKeyDown={e => { if (e.key === "Escape") { e.preventDefault(); closeEditor(); } }}>
               <header className="cell-editor-header">
@@ -277,6 +280,18 @@ export function Calendar({ events, setEvents, initialDate, add }) {
                     onFocus={() => setActive(index)}
                     onChange={e => updateDraft({ task: e.target.value }, index)}
                     onKeyDown={e => {
+                      if (e.key === "Backspace" && !e.nativeEvent.isComposing && !item.task && index > 0) {
+                        e.preventDefault();
+                        const next = index - 1;
+                        flushSync(() => {
+                          setDrafts(previous => previous.filter((_, row) => row !== index));
+                          setActive(next);
+                        });
+                        const input = editorForm.current?.querySelectorAll("textarea")[next];
+                        input?.focus({ preventScroll: true });
+                        input?.setSelectionRange(input.value.length, input.value.length);
+                        return;
+                      }
                       if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
                       e.preventDefault();
                       if (!item.task.trim()) return;
@@ -312,10 +327,18 @@ export function Calendar({ events, setEvents, initialDate, add }) {
                     const complete = e.target.checked;
                     setChecked(previous => ({ ...previous, [item.event.id]: complete }));
                   }} />}
-                  <button type="button" className="scheduled-title" onClick={e => { if (e.detail === 0) edit(e, item); else select(key); }}
-                    onDoubleClick={e => edit(e, item)} aria-description={item.event?.detail}>
-                    <ScheduledLabel item={{ text: item.task, done: item.isCompleted, time: item.time }} />
-                  </button>
+                  <EditableTitle title={item.task} className={"scheduled-title" + (item.isCompleted ? " done" : "")}
+                    onOpen={() => select(key)} onSave={title => {
+                      if (item.event?.source === "qnet") {
+                        const id = item.event.id;
+                        setEventEdits(previous => ({...previous,[id]:{...previous[id],title}}));
+                      } else if (item.event) {
+                        setEvents(previous => previous.map(event => event.id === item.event.id ? {...event,title} : event));
+                      } else if (item.taskId != null) {
+                        dispatch({type:"EDIT_PART",id:item.taskId,day:key,index:item.partIndex,title,minutes:item.minutes,color:item.color,done:item.done});
+                      } else dispatch({type:"EDIT",payload:{id:item.id,task:title}});
+                    }} />
+                  {item.time && <small>{item.time}</small>}
                 </div>
               </li>)}
             </ol>}
@@ -329,8 +352,3 @@ export function Calendar({ events, setEvents, initialDate, add }) {
 export { Exams } from "./Exams";
 export { Stats } from "./Stats";
 
-function ScheduledLabel({ item }) {
-  return <span className="scheduled-label"><span className={item.done ? "done" : ""}>{item.text}</span>
-    {item.time && <small>{item.time}</small>}
-  </span>;
-}

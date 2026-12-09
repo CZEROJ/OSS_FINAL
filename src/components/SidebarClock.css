@@ -1,11 +1,48 @@
 .sidebar-clock {
+  display:grid;
+  grid-template-rows:126px 37px 31px 32px;
   margin: 26px auto 0;
   padding-top: var(--space-6);
   border-top: 1px solid var(--border);
   text-align: center;
 }
 .sidebar-clock svg { display: block; width: min(100%, 126px); margin: auto; }
+.clock-stage { display:grid; place-items:center; height:126px; touch-action:pan-y; }
+.clock-stage[data-dress=true] { --dial:#123d35; --rim:#c6a36e; --hands:#f0ddba; }
+.clock-stage[data-station=true] { --dial:#f7f6ef; --hands:#272c28; --rim:#525953; --second:#b33c30; }
+.clock-stage[data-vinyl=true] { --dial:#202323; --hands:#fff2d5; --rim:#777b78; --second:#ffc276; }
+.clock-selector { display:flex; align-items:center; justify-content:center; gap:4px; margin-top:5px; }
+.clock-selector span { min-width:6em; white-space:nowrap; font-size:12px; color:var(--muted); }
+.clock-selector button { width:32px; height:32px; border-radius:50%; font-size:20px; }
+.clock-selector button:hover { background:var(--soft); }
+.digital-case {
+  width:min(100%,172px); padding:4px; border:1px solid var(--brand-accent);
+  background:var(--surface);
+}
+.digital-glass {
+  padding:9px 10px; background:color-mix(in srgb,var(--brand-accent) 9%,var(--surface)); color:var(--brand-accent);
+}
+.digital-calendar {
+  display:flex; justify-content:space-between; margin-bottom:7px;
+  font:600 10px/1.2 monospace; letter-spacing:.08em; text-transform:uppercase;
+}
+.sidebar-clock .digital-readout { width:100%; }
+.flip-face { display:flex; gap:4px; justify-content:center; width:min(100%,164px); }
+.flip-face span { position:relative; flex:1; border-radius:7px; padding:10px 2px; background:#303432; color:#faf7eb; font:700 clamp(32px,3vw,42px)/1.2 var(--font-ui); font-variant-numeric:tabular-nums; letter-spacing:-.04em; }
+.flip-face span::after { content:""; position:absolute; inset:50% 0 auto; border-top:1px solid #151916; box-shadow:0 1px #ffffff20; }
+.clock-time-accessible { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 @media (max-width: 760px) {
   .sidebar-clock { display: none; }
 }
 .sidebar-clock time { display: block; margin-top: 8px; color: var(--muted); font: 500 16px/1.4 var(--font-ui); font-variant-numeric: tabular-nums; }
+.study-clock-readout { display:grid; place-items:center; font:600 17px/1.3 var(--font-ui); font-variant-numeric:tabular-nums; }
+.study-clock-readout time { margin:0; }
+.study-clock-readout [role=timer] { color:var(--brand-accent); }
+.study-controls { display:flex; align-items:center; justify-content:center; gap:3px; }
+.study-controls button { padding:4px 6px; min-height:32px; font-size:12px; white-space:nowrap; }
+.study-controls button:first-child:enabled { color:var(--brand-accent); font-weight:700; }
+.study-controls button:disabled { color:var(--muted); opacity:.55; }
+@media (max-width:760px) {
+  .sidebar-clock { display:flex; align-items:center; justify-content:center; gap:10px; margin:0 auto; padding:0; border:0; flex-direction:column; row-gap:0; }
+  .sidebar-clock :is(.clock-stage,.clock-selector) { display:none; }
+}

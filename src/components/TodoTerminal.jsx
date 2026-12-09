@@ -1,23 +1,52 @@
+import { cliRows, formatRow, parseSimpleTask, parseTaskCommand, simpleTaskCommands, taskUsage } from "../data/todoCli";
 import { useEffect, useRef, useState } from "react";
 
-const geminiWordmark = [
-  "  ██████╗  ███████╗ ███╗   ███╗ ██╗ ███╗   ██╗ ██╗",
-  " ██╔════╝  ██╔════╝ ████╗ ████║ ██║ ████╗  ██║ ██║",
-  " ██║  ███╗ █████╗   ██╔████╔██║ ██║ ██╔██╗ ██║ ██║",
-  " ██║   ██║ ██╔══╝   ██║╚██╔╝██║ ██║ ██║╚██╗██║ ██║",
-  " ╚██████╔╝ ███████╗ ██║ ╚═╝ ██║ ██║ ██║ ╚████║ ██║",
-  "  ╚═════╝  ╚══════╝ ╚═╝     ╚═╝ ╚═╝ ╚═╝  ╚═══╝ ╚═╝",
-].join("\n");
+function TerminalHelp({ paths }) {
+  const sections = [
+    ["할 일 관리", [...Object.values(taskUsage), "검색 발표    제목에서 검색"]],
+    ["Gemini", ["gemini login    대화 시작 · Ctrl+C로 종료", "gemini 질문    한 번 요청"]],
+    ["화면 이동", [`cd [경로]    페이지 이동 (${paths})`, "pwd    현재 페이지 경로", "home    전체 할 일로 이동"]],
+    ["터미널", ["dark [on|off]    다크 모드 전환", "clear    출력 비우기", "↑ / ↓    이전 명령 탐색"]],
+  ];
+  return <div className="terminal-help">{sections.map(([title, lines]) =>
+    <section key={title}><h3>{title}</h3><pre>{lines.join("\n")}</pre></section>
+  )}</div>;
+}
 
-export function TodoTerminal({ page, pages, todos, add, dispatch, setFilter, dark, setDark, agent }) {
+function TerminalResize({ dialog }) {
+  const drag = useRef(null);
+  function resize(width, height) {
+    dialog.current.style.width = Math.max(320, width) + "px";
+    dialog.current.style.height = Math.max(210, height) + "px";
+  }
+  return <button type="button" className="terminal-resize" aria-label="터미널 크기 조절, 방향키로 조절"
+    title="드래그하거나 방향키로 크기 조절" onPointerDown={e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      const { width, height } = dialog.current.getBoundingClientRect();
+      drag.current = { id: e.pointerId, width, height, x: e.clientX, y: e.clientY };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }} onPointerMove={e => {
+      const start = drag.current;
+      if (start?.id === e.pointerId) resize(start.width + 2 * (e.clientX - start.x), start.height + start.y - e.clientY);
+    }} onLostPointerCapture={() => { drag.current = null; }} onKeyDown={e => {
+      const steps = { ArrowRight: [24, 0], ArrowLeft: [-24, 0], ArrowUp: [0, 24], ArrowDown: [0, -24] };
+      if (!Object.hasOwn(steps, e.key)) return;
+      e.preventDefault();
+      const { width, height } = dialog.current.getBoundingClientRect();
+      const [dx, dy] = steps[e.key];
+      resize(width + dx, height + dy);
+    }}>⤢</button>;
+}
+
+export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilter, dark, setDark, agent }) {
   const dialog = useRef(null);
   const prompt = useRef(null);
   const log = useRef(null);
   const [input, setInput] = useState("");
   const [geminiSession, setGeminiSession] = useState(null);
-  const [entries, setEntries] = useState([{ id: "intro", at: 0, result: "Gemini 대화는 gemini login, Todo 명령 목록은 help를 입력하세요." }]);
+  const [entries, setEntries] = useState([{ id: "intro", at: 0, result: "add 발표준비 --d 12.08 --i 80 · 검색 발표\n전체 명령은 help, Gemini 대화는 gemini login을 입력하세요." }]);
   const [clearedAt, setClearedAt] = useState(-1);
-  const [candidates, setCandidates] = useState([]);
+  const [candidates, setCandidates] = useState(null);
   const shellHistory = useRef({ commands: [], index: 0, draft: "" });
   const chatHistory = useRef({ commands: [], index: 0, draft: "" });
   const history = geminiSession ? chatHistory : shellHistory;
@@ -64,25 +93,68 @@ export function TodoTerminal({ page, pages, todos, add, dispatch, setFilter, dar
     leaveGemini();
   }
 
-  function complete(todo) {
-    if (todo.isCompleted) return `이미 완료됨 · ${todo.task}`;
-    dispatch({ type: "COMPLETE", payload: todo.id });
-    return `완료 · ${todo.task}`;
+  function changeTask(command, row, options) {
+    if (command === "delete") {
+      dispatch({ type: "DELETE", payload: row.id, day: row.day });
+      return `삭제 · ${row.title} · ${options.date}`;
+    }
+
+    if (command === "move") {
+      if (row.dates.length > 1) return "여러 날짜에 배정된 할 일입니다. --date로 이동할 기존 날짜를 지정하세요.";
+      if (row.dates[0] === options.to) return "이미 해당 날짜에 배정되어 있어요.";
+      dispatch(row.dates.length
+        ? { type: "TRANSFER_WEEK_TASK", id: row.id, from: row.dates[0], to: options.to }
+        : { type: "SET_DATE", id: row.id, date: options.to });
+      return `이동 · ${row.title} → ${options.to}`;
+    }
+    const done = command === "done";
+    dispatch({ type: "SET_DONE", payload: row.id, day: row.day, done });
+    return (done ? "완료 · " : "미완료 · ") + row.title;
   }
 
+  function runTask(inputCommand, argument) {
+    const command = simpleTaskCommands.get(inputCommand) ?? inputCommand;
+    let options;
+    try { options = simpleTaskCommands.has(inputCommand)
+      ? parseSimpleTask(inputCommand, argument, today)
+      : parseTaskCommand(command, argument, today); }
+    catch (error) { return error.message; }
+    if (command === "add") {
+      const { title, ...fields } = options;
+      if (page === "home" && !fields.date) fields.date = today;
+      add(title, fields);
+      return "추가 · " + formatRow({ title, dates: fields.date ? [fields.date] : page === "all" ? [] : [today], importance: fields.importance });
+    }
+    const date = options.date ?? (page === "home" ? today : undefined);
+    const rows = cliRows(todos, date);
+    if (command === "search") {
+      setFilter(options.filter);
+      return rows.filter(row => row.title.toLowerCase().includes(options.search)).map(formatRow).join("\n") || "표시할 할 일이 없어요.";
+    }
+    const title = options.title.toLowerCase();
+    const matches = rows.filter(row => command === "delete"
+      ? row.title.toLowerCase() === title
+      : row.title.toLowerCase().includes(title));
+    if (!matches.length) return "일치하는 할 일이 없어요.";
+    if (matches.length === 1) return changeTask(command, matches[0], options);
+    setCandidates({ command, options, date, ids: matches.map(row => row.id) });
+    return ["변경할 항목의 번호를 입력하세요.", ...matches.map((row, i) => `${i + 1}. ${formatRow(row)}`)].join("\n");
+  }
   const cliPath = key => "/" + (key === "home" ? "today" : key === "dashboard" ? "todo" : key);
 
   function execute(line) {
-    const [token, ...words] = line.split(/\s+/);
+    const [token] = line.split(/\s+/);
     const argument = line.slice(token.length).trim();
     const command = token.toLowerCase().replace(/^\//, "");
-    if (candidates.length && /^\d+$/.test(line)) {
-      const match = todos.find(todo => todo.id === candidates[Number(line) - 1]);
-      if (!match) return "목록에서 유효한 번호를 입력하세요.";
-      setCandidates([]);
-      return complete(match);
+    if (candidates?.ids && /^\d+$/.test(line)) {
+      const id = candidates.ids[Number(line) - 1];
+      const row = cliRows(todos, candidates.date).find(item => item.id === id);
+      if (!row) return "목록에서 유효한 번호를 입력하세요.";
+      setCandidates(null);
+      return changeTask(candidates.command, row, candidates.options);
     }
-    setCandidates([]);
+    setCandidates(null);
+    if (simpleTaskCommands.has(command) || Object.hasOwn(taskUsage, command)) return runTask(command, argument);
     switch (command) {
       case "dark": {
         const mode = argument.toLowerCase();
@@ -95,6 +167,10 @@ export function TodoTerminal({ page, pages, todos, add, dispatch, setFilter, dar
       case "clear": return argument ? "사용법: clear" : null;
       case "cd": {
         const target = argument.toLowerCase().replace(/^\/+|\/+$/g, "") || "dashboard";
+        if (["calendar", "monthly", "월간"].includes(target)) {
+          window.location.hash = "todo?view=month";
+          return "/calendar";
+        }
         if (target === "today") {
           window.location.hash = "todo?view=today";
           return "/today";
@@ -111,33 +187,13 @@ export function TodoTerminal({ page, pages, todos, add, dispatch, setFilter, dar
         window.location.hash = "todo";
         dialog.current.close();
         return "/todo";
-      case "help": return `gemini login              Gemini 대화 시작 · Ctrl+C로 종료\ngemini 질문               Gemini에 한 번 요청\ncd [경로 또는 메뉴 이름]    페이지 이동 · 생략하면 Todo (${pages.map(([key]) => cliPath(key)).join(", ")})\ndark [on|off]             다크 모드 전환 (생략하면 토글)\nclear                     출력 비우기\npwd                       현재 페이지 경로\nhome                      Todo로 이동${page === "home" ? "" : "\nadd 제목                  할 일 추가"}\nlist [all|active|completed]  목록 보기\ndone 제목                 완료 처리\n↑ / ↓                     이전 명령 탐색`;
+      case "help": return { help: true };
       case "gemini":
         if (argument.toLowerCase() === "login") {
           setGeminiSession(new AbortController());
           return "Gemini 대화를 시작했어요.";
         }
         return argument ? { message: argument } : "gemini login을 입력하면 대화를 시작해요.";
-      case "add":
-        if (page === "home") return "Todo의 주간 보기에서 추가하세요.";
-        if (!argument) return "사용법: add 할 일 제목";
-        add(argument);
-        return `추가 · ${argument}`;
-      case "list": {
-        const filter = ["All", "Active", "Completed"].find(item => item.toLowerCase() === (argument.toLowerCase() || "all"));
-        if (!filter) return "사용법: list [all|active|completed]";
-        setFilter(filter);
-        return todos.filter(todo => filter === "All" || todo.isCompleted === (filter === "Completed"))
-          .map(todo => `[${todo.isCompleted ? "x" : " "}] ${todo.task}`).join("\n") || "표시할 할 일이 없어요.";
-      }
-      case "done": {
-        if (!words.length) return "사용법: done 할 일 제목";
-        const matches = todos.filter(todo => todo.task.toLowerCase().includes(argument.toLowerCase()));
-        if (matches.length === 1) return complete(matches[0]);
-        if (!matches.length) return "일치하는 할 일이 없어요.";
-        setCandidates(matches.map(todo => todo.id));
-        return ["완료할 항목의 번호를 입력하세요.", ...matches.map((todo, i) => `${i + 1}. ${todo.task}${todo.isCompleted ? " (완료)" : ""}`)].join("\n");
-      }
       default: return "Todo 명령은 help로 확인하고, 자연어 대화는 gemini login으로 시작하세요.";
     }
   }
@@ -150,7 +206,7 @@ export function TodoTerminal({ page, pages, todos, add, dispatch, setFilter, dar
     if (result === null) {
       setEntries([]);
       setClearedAt(Date.now());
-    } else if (typeof result === "object") {
+    } else if (result?.message !== undefined) {
       if (!agent.ask(result.message, geminiSession?.signal)) return;
     } else {
       const entry = { id: crypto.randomUUID(), at: Date.now(), line, result };
@@ -180,11 +236,12 @@ export function TodoTerminal({ page, pages, todos, add, dispatch, setFilter, dar
         <div className="terminal-controls">
           {geminiSession && <button type="button" className="terminal-leave" onClick={leaveGemini} aria-label="Gemini에서 나가기" aria-keyshortcuts="Control+C"><kbd>Ctrl+C</kbd> 나가기</button>}
           <button type="button" onClick={() => dialog.current.close()} aria-label="터미널 닫기">닫기 · Esc</button>
+          <TerminalResize dialog={dialog} />
         </div>
       </header>
-      {geminiSession && <div className="terminal-banner" aria-hidden="true"><pre>{geminiWordmark}</pre></div>}
+      {geminiSession && <div className="terminal-banner" aria-hidden="true"><strong>Gemini</strong></div>}
       <div className="terminal-log" role="log" aria-label={geminiSession ? "Gemini 대화 기록" : "명령 실행 기록"} ref={log}>
-        {output.map(({ id, prefix, line, result }) => <div key={id}>{line && <b>{prefix ?? "todo $"} {line}</b>}<pre>{result}</pre></div>)}
+        {output.map(({ id, prefix, line, result }) => <div key={id}>{line && <b>{prefix ?? "todo $"} {line}</b>}{result?.help ? <TerminalHelp paths={pages.map(([key]) => cliPath(key)).join(", ")} /> : <pre>{result}</pre>}</div>)}
       </div>
       <form className="terminal-prompt" onSubmit={submit}><span aria-hidden="true">{geminiSession ? "gemini ›" : "todo $"}</span>
         <input ref={prompt} aria-label={geminiSession ? "Gemini에게 보낼 메시지" : "터미널 명령"} placeholder={geminiSession ? "메시지를 입력하세요" : undefined}
