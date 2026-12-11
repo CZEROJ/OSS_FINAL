@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TodoPlanner } from "./TodoPlanner";
-import { WeekMoveSheet, playCardFlight } from "./WeekMoveSheet";
+import { WeekMoveSheet } from "./WeekMoveSheet";
+import { useTodayBlockMotion } from "./useTodayBlockMotion";
 
 import "./TaskWorkspace.css";
-import { arrangeBlocks } from "../data/dayPlan";
+import { arrangeBlocks, blockClock as clock, visibleDayBlocks } from "../data/dayPlan";
 
-const clock = minutes => [Math.floor(minutes / 60), minutes % 60].map(n => String(n).padStart(2, "0")).join(":");
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const accentColors = ["var(--plan-charcoal)", "var(--plan-pearl)", "var(--brand-accent)", "var(--plan-mint)"];
 function blockColor(todo) {
@@ -20,81 +20,7 @@ export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, se
   const [dropStart,setDropStart] = useState(null);
   const scroll = useRef(null);
   const grid = useRef(null);
-  const lastMotion = useRef(blockMotion);
-  useLayoutEffect(() => {
-    if (!blockMotion || lastMotion.current === blockMotion) return;
-    lastMotion.current = blockMotion;
-    const change = blockMotion.at(-1);
-    if (!change || change.block.day !== today) return;
-    const target = grid.current.querySelector('[data-plan-block="' + CSS.escape(change.block.id) + '"]');
-    if (!target) return;
-    const viewport = scroll.current;
-    if (target.offsetTop < viewport.scrollTop || target.offsetTop + target.offsetHeight > viewport.scrollTop + viewport.clientHeight)
-      viewport.scrollTop = Math.max(0,target.offsetTop - viewport.clientHeight / 3);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const source = grid.current.closest(".task-workspace-layout").querySelector('[data-plan-task="' + CSS.escape(change.block.task) + '"]');
-    const dest = target.getBoundingClientRect();
-    const previous = change.previous;
-    const from = !previous && source ? source.getBoundingClientRect() : dest;
-    const startHeight = (previous ? previous.end - previous.start : 30) * 64 / 60;
-    const startTop = dest.top + (previous ? (previous.start - change.block.start) * 64 / 60 : 0);
-    const layer = document.createElement("div");
-    layer.className = "week-move-layer";
-    layer.dataset.active = "";
-    layer.setAttribute("popover","manual");
-    layer.setAttribute("aria-hidden","true");
-    layer.inert = true;
-    const card = target.cloneNode(true);
-    card.removeAttribute("data-plan-block");
-    card.classList.add("plan-drop-preview");
-    card.style.setProperty("--block-color",getComputedStyle(target).borderLeftColor);
-    card.style.backgroundColor = getComputedStyle(target).backgroundColor;
-    const stripe = target.querySelector(".plan-block-label");
-    if (stripe) card.style.setProperty("--block-color",getComputedStyle(stripe).borderInlineStartColor);
-    const cursor = document.createElement("span");
-    cursor.className = "plan-flight-cursor";
-    layer.append(card,cursor);
-    grid.current.closest(".app").append(layer);
-    layer.showPopover?.();
-
-    const px = value => value + "px";
-    const drop = {left:px(dest.left),top:px(dest.top),width:px(dest.width),height:px(startHeight)};
-    const frame = (rect,offset) => ({...rect,offset});
-    const point = (x,y,offset) => ({left:px(x),top:px(y),offset});
-    const timing = {duration:950,easing:"ease-in-out",fill:"both"};
-    const previousVisibility = target.style.visibility;
-    target.style.visibility = "hidden";
-    card.hidden = true;
-    cursor.hidden = true;
-    let disposed = false;
-    function cleanup() {
-      if (disposed) return;
-      disposed = true;
-      layer.remove();
-      target.style.visibility = previousVisibility;
-    }
-    function resize() {
-      if (disposed) return;
-      card.hidden = false;
-      cursor.hidden = false;
-      const initial = {...drop,top:px(previous ? startTop : dest.top)};
-      const animation = card.animate([frame(initial,0),frame(drop,.32),
-        frame({...drop,height:px(dest.height)},.9),frame({...drop,height:px(dest.height)},1)],timing);
-      cursor.animate([point(dest.left+12,startTop+8,0),point(dest.left+dest.width/2,dest.top+startHeight-2,.32),
-        point(dest.left+dest.width/2,dest.bottom-2,.9),point(dest.left+dest.width/2,dest.bottom-2,1)],timing);
-      animation.finished.then(cleanup,cleanup);
-    }
-    if (source && !previous) {
-      const sheet = document.createElement("div");
-      sheet.className = "original-todo task-sheet";
-      sheet.append(source.cloneNode(true));
-      const move = playCardFlight(layer,sheet,from,dest);
-      if (move) {
-        move.travel.finished.then(() => { move.flight.remove(); resize(); },cleanup);
-      } else resize();
-    } else resize();
-    return cleanup;
-  },[blockMotion,today]);
+  useTodayBlockMotion(grid, scroll, today, blockMotion);
   const draggedBlock = useRef(null);
   const addButton = useRef(null);
   const panel = useRef(null);
@@ -121,7 +47,7 @@ export function TaskWorkspace({ today, todaysTodos, filter, setFilter, saved, se
     };
   }, [editorOpen]);
   const tasks = new Map(todaysTodos.map(todo => [String(todo.id), todo]));
-  const blocks = saved.filter(b => b.day === today && tasks.has(b.task));
+  const blocks = visibleDayBlocks(saved, today, tasks);
   const { placed } = arrangeBlocks(blocks);
   useEffect(() => { scroll.current.scrollTop = Math.max(0, new Date().getHours() - 1) * 64; }, [today]);
   useEffect(() => {

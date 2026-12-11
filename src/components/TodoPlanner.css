@@ -27,23 +27,55 @@
 .terminal-help h3 { margin: 10px 0 2px; color: #70d99c; font: inherit; font-weight: 700; }
 .todo-terminal header button { min-height: 44px; color: inherit; border: 0; background: transparent; }
 .terminal-leave kbd { font: 12px/1.2 var(--font-ui); border: 1px solid #686674; border-radius: 4px; padding: 2px 4px; }
-.terminal-banner { flex: none; padding: 18px 18px 4px; }
-.terminal-banner strong {
-  width: max-content; margin: 0; white-space: pre; direction: ltr;
-  font: 700 clamp(26px, 4vw, 42px)/1.2 var(--font-ui);
-  letter-spacing: 0; font-variant-ligatures: none; color: #adc2ff;
+.terminal-banner {
+  flex: none; container-type: inline-size;
+  background: #090a0d; color: #e8e7eb; overflow: hidden;
 }
-@supports (background-clip: text) {
-  .terminal-banner strong {
-    background: linear-gradient(100deg, #7bb5ff 5%, #a598ff 52%, #ec98bd 96%);
-    background-clip: text; color: transparent;
-  }
+.terminal-banner.is-welcome { flex: 1; min-height: 0; display: grid; }
+.terminal-wordmark {
+  position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;
+  gap: 12px; padding: 9px; font-family: Consolas, "Liberation Mono", monospace;
 }
-@media (forced-colors: active) { .terminal-banner strong { background: none; color: CanvasText; } }
+.terminal-wordmark pre { margin: 0; white-space: pre; font: inherit; line-height: 1; letter-spacing: 0; }
+.terminal-wordmark .terminal-ascii { font-size: min(1.8cqi, 8px); }
+.terminal-wordmark .terminal-spark { font-size: 2.4px; color: #fbf9ff; text-shadow: 0 0 5px #cfc6ff; }
+.is-welcome .terminal-wordmark {
+  container-type: size; min-height: 0; padding: 0;
+  background: radial-gradient(ellipse at 77% 31%, #23232e 0%, #111218 15%, #07080b 49%, #050608 85%);
+}
+.is-welcome .terminal-ascii {
+  position: absolute; left: 6%; top: 43%; transform: translateY(-50%);
+  font-size: min(1.94cqw, 5.8cqh, 20px); color: #e3e2e7;
+  text-shadow: 0 0 12px #e0dcff1c;
+  mask-image: repeating-linear-gradient(0deg, #000c 0 1px, #000 1px 3px);
+}
+.is-welcome .terminal-spark {
+  position: absolute; left: 78%; top: 31%; transform: translate(-50%,-50%);
+  font-size: min(1.35cqw, 3.2cqh, 15px); line-height: .88;
+  text-shadow: 0 0 5px #eeeaff, 0 0 14px #c7bff9;
+}
+.terminal-wordmark .terminal-ridgeline {
+  position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%);
+  font-size: max(.59cqw, 3.5px); line-height: min(.85em, 1.1cqh);
+  color: #acacb8; text-shadow: 0 0 3px #b3b3bd42;
+}
+.terminal-sky {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(1px 1px at 14% 23%, #c3c2cc 90%, transparent), radial-gradient(1px 1px at 89% 54%, #868793 80%, transparent), radial-gradient(1px 1px at 38% 87%, #777781 75%, transparent);
+  background-size: 233px 197px, 323px 169px, 173px 241px;
+}
+@media (forced-colors: active) {
+  .terminal-banner pre { color: CanvasText; text-shadow: none; }
+}
+.terminal-banner.is-welcome + .terminal-log { flex: none; padding: 0; }
+@media (max-height: 460px) {
+  .todo-terminal[data-mode="gemini"] { height: calc(100dvh - var(--page-heading-gap) - var(--terminal-gap) - env(safe-area-inset-bottom, 0px)); }
+}
+.terminal-log { flex: none; padding: 0; }
 @media (max-height: 460px) {
   .todo-terminal[data-mode="gemini"] { height: calc(100dvh - var(--page-heading-gap) - var(--terminal-gap) - env(safe-area-inset-bottom, 0px)); }
   .terminal-banner { padding-top: 8px; }
-  .terminal-banner strong { font-size: 24px; }
+  .terminal-wordmark { font-size: min(2.48cqi, 11px); }
 }
 .terminal-log { flex: 1; overflow: auto; padding: 12px 18px; overflow-wrap: anywhere; }
 .terminal-log p, .terminal-log pre { margin: 0 0 10px; white-space: pre-wrap; font: inherit; }

@@ -1,5 +1,46 @@
 import { cliRows, formatRow, parseSimpleTask, parseTaskCommand, simpleTaskCommands, taskUsage } from "../data/todoCli";
 import { useEffect, useRef, useState } from "react";
+import ridgeline from "../assets/gemini-ridgeline.txt?raw";
+
+const geminiLetters = [
+  "  ██████╗  ███████╗ ███╗   ███╗ ██╗ ███╗   ██╗ ██╗",
+  " ██╔════╝  ██╔════╝ ████╗ ████║ ██║ ████╗  ██║ ██║",
+  " ██║  ███╗ █████╗   ██╔████╔██║ ██║ ██╔██╗ ██║ ██║",
+  " ██║   ██║ ██╔══╝   ██║╚██╔╝██║ ██║ ██║╚██╗██║ ██║",
+  " ╚██████╔╝ ███████╗ ██║ ╚═╝ ██║ ██║ ██║ ╚████║ ██║",
+  "  ╚═════╝  ╚══════╝ ╚═╝     ╚═╝ ╚═╝ ╚═╝  ╚═══╝ ╚═╝",
+].join("\n");
+
+const geminiSpark = [
+  "                .",
+  "                :",
+  "                +",
+  "               .#.",
+  "               :@:",
+  "              .*@*.",
+  "             .+@@@+.",
+  "          ..:+@@@@@+:..",
+  " . . .::-=+#@@@@@@@@@#+=-::.. .",
+  "          '' :+@@@+: ''",
+  "             .*@@@*.",
+  "              .+@+.",
+  "               :@:",
+  "               .#.",
+  "                +",
+  "                :",
+  "                .",
+].join("\n");
+
+function GeminiWordmark({ welcome }) {
+  return <div className="terminal-wordmark" aria-hidden="true">
+    {welcome && <>
+      <div className="terminal-sky" />
+      <pre className="terminal-ridgeline">{ridgeline.trimEnd()}</pre>
+    </>}
+    <pre className="terminal-spark">{geminiSpark}</pre>
+    <pre className="terminal-ascii">{geminiLetters}</pre>
+  </div>;
+}
 
 function TerminalHelp({ paths }) {
   const sections = [
@@ -239,7 +280,8 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
           <TerminalResize dialog={dialog} />
         </div>
       </header>
-      {geminiSession && <div className="terminal-banner" aria-hidden="true"><strong>Gemini</strong></div>}
+
+      {geminiSession && <div className={output.length ? "terminal-banner" : "terminal-banner is-welcome"} aria-hidden="true"><GeminiWordmark welcome={!output.length} /></div>}
       <div className="terminal-log" role="log" aria-label={geminiSession ? "Gemini 대화 기록" : "명령 실행 기록"} ref={log}>
         {output.map(({ id, prefix, line, result }) => <div key={id}>{line && <b>{prefix ?? "todo $"} {line}</b>}{result?.help ? <TerminalHelp paths={pages.map(([key]) => cliPath(key)).join(", ")} /> : <pre>{result}</pre>}</div>)}
       </div>

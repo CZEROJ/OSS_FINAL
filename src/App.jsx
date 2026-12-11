@@ -1,7 +1,8 @@
 import { useQnetSync } from "./components/useQnetSync";
 import { examPeriods } from "../shared/qnetEvents.js";
 import { useEffect, useRef, useState } from "react";
-import { weekDates, weekTaskTitle } from "./data/weekTasks";
+import { weekDates } from "./data/weekTasks";
+import { todayTasks } from "./data/dayPlan";
 import { TodoTerminal } from "./components/TodoTerminal";
 import { TaskReminders } from "./components/TaskReminders";
 import { useWeekAgent } from "./components/useWeekAgent";
@@ -20,7 +21,7 @@ import { TaskWorkspace } from "./components/TaskWorkspace";
 import { Calendar, Exams, Stats } from "./components/Views";
 import { Icon } from "./components/ui";
 import { useStoredState } from "./components/useStoredState";
-import { dateKey, todoDate } from "./data/planner";
+import { dateKey } from "./data/planner";
 
 const todoViews = {all:"Home", home:"Today", dashboard:"Weekly", calendar:"Monthly"};
 const viewKeys = {all:"all",home:"today",dashboard:"week",calendar:"month"};
@@ -50,12 +51,7 @@ function Workspace() {
   const { todos, dispatch, blocks, setBlocks } = useContext(Context);
   const [filter, setFilter] = useState("All");
   const [today, setToday] = useState(() => dateKey(new Date()));
-  const todaysTodos = todos.flatMap(todo => {
-    if (todo.date === null) return [];
-    if (!todo.backlog) return todoDate(todo) === today ? [todo] : [];
-    const parts = (todo.parts || []).filter(p => p.date === today);
-    return parts.length ? [{ ...todo, task: weekTaskTitle(todo, today), day: today, minutes: parts.reduce((n,p) => n + p.minutes, 0), isCompleted: parts.every(p => p.done) }] : [];
-  });
+  const todaysTodos = todayTasks(todos, today);
   useEffect(() => {
     let timer;
     function refresh() {

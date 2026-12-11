@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import spark from "../assets/gemini-spark.svg";
+import { AssistantDock } from "./AssistantDock";
 import "./WeekAssistant.css";
 
 function ChatReply({ turn, log }) {
@@ -54,11 +55,8 @@ export function WeekAssistant({ agent, open, setOpen }) {
     composer.current?.focus();
   }
 
-  return <div className="week-assistant">
-    {open && <section id="week-assistant-panel" className="week-chat" role="dialog" aria-labelledby="week-chat-heading"
-      onKeyDown={event => {
-        if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); close(); }
-      }}>
+  return <AssistantDock open={open} launcher={launcher} onToggle={() => open ? close() : setOpen(true)}>
+    <section id="week-assistant-panel" className="week-chat" role="dialog" aria-labelledby="week-chat-heading">
       <header className="week-chat-header">
         <h2 id="week-chat-heading"><img src={spark} alt="" />Gemini</h2>
         <button type="button" className="week-chat-close" aria-label="대화 닫기" onClick={close}>
@@ -92,9 +90,6 @@ export function WeekAssistant({ agent, open, setOpen }) {
           ? <button type="button" aria-label="응답 중단" onClick={agent.cancel}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none" /></svg></button>
           : <button type="submit" aria-label="메시지 보내기" disabled={!input.trim()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6" /></svg></button>}
       </form>
-    </section>}
-    <button ref={launcher} type="button" className="week-chat-launch" aria-label={open ? "Gemini 도우미 닫기" : "Gemini 도우미 열기"}
-      title={open ? "Gemini 닫기" : "Gemini"} aria-haspopup="dialog" aria-expanded={open} aria-controls={open ? "week-assistant-panel" : undefined}
-      onClick={() => open ? close() : setOpen(true)}><img src={spark} alt="" /></button>
-  </div>;
+    </section>
+  </AssistantDock>;
 }

@@ -27,7 +27,16 @@ test("밥먹기 12~1시 추가는 목록과 시간표를 함께 저장하며 기
   const reused = await request(generate,{message,todos:created.todos});
   assert.equal(reused.todos.length,created.todos.length);
   assert.equal(reused.blocks[0].task,task.id);
-  await assert.rejects(request(generate,{message,blocks:created.blocks}),/다른 블록/);
+  await assert.rejects(request(generate,{message,todos:created.todos,blocks:created.blocks}),/다른 블록/);
+});
+
+test("시간대가 여러 개인 요청을 한 할 일 제목으로 합치지 않는다", async () => {
+  const items = [{ title: "수학", start: 540, end: 600 }, { title: "영어", start: 600, end: 660 }];
+  const result = await request(() => items.map((args, index) => ({
+    functionCall: { name: "schedule_today_block", args: index === 0 ? args : { ...args, reply: "두 일정을 배치했어요." } },
+  })), { message: "수학 9~10시, 영어 10~11시로 추가해줘" });
+  assert.deepEqual(result.changes.filter(change => change.op === "schedule_block")
+    .map(({ title, block: { start, end } }) => ({ title, start, end })), items);
 });
 
 test("오늘 블록 생성과 시간 변경은 같은 할 일과 블록을 유지하고 충돌 시 저장하지 않는다", async () => {
@@ -52,6 +61,39 @@ function edit(edits, reply) {
   if (reply) calls.at(-1).functionCall.args.reply = reply;
   return calls;
 }
+
+test("삭제한 블록은 과거 기록으로 구분하고 Today에서 숨겨진 블록은 같은 시간을 점유하지 않는다", async () => {
+  const deleted = { id: "deleted", day: today, task: "b", start: 540, end: 600 };
+  const orphan = { ...deleted, id: "orphan", task: "other" }; // This task is now scheduled next week.
+  const history = [{ message: "복습을 9시에 배치해 줘", reply: "배치했어요.",
+    changes: [{ op: "schedule_block", block: deleted, title: "복습" }] }];
+  let sent;
+  const server = createServer(createWeekAgent({ apiKey: "test-only", fetchImpl: async (_url, init) => {
+    sent = JSON.parse(init.body);
+    return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [
+      { functionCall: { name: "schedule_today_block", args: { taskId: "b", start: 540, end: 600, reply: "다시 배치했어요." } } },
+    ] } }] });
+  } }));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const result = await request(async payload => {
+      assert.deepEqual(payload.timetable.blocks, []);
+      assert.ok(payload.timetable.tasks.some(task => task.id === "b"));
+      const response = await fetch("http://127.0.0.1:" + server.address().port, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      assert.equal(response.status, 200);
+      return (await response.json()).parts;
+    }, { blocks: [orphan], history, message: "삭제한 복습을 같은 시간에 다시 배치해 줘" });
+    assert.match(sent.contents[1].parts[0].text, /"currentStatus":"no_longer_scheduled"/);
+    assert.equal(result.todos, tasks);
+    assert.equal(result.changes.length, 1);
+    assert.equal(result.changes[0].block.task, "b");
+    assert.notEqual(result.changes[0].block.id, deleted.id);
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
 
 test("같은 제목의 할 일도 실제 ID로 일괄 이동하고 한 번의 모델 호출로 끝낸다", async () => {
   let calls = 0;
