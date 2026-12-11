@@ -10,8 +10,10 @@ const instructions = [
   "Use the read-only certificationSchedule and statistics for questions about exams, progress, and study time. Distinguish registration, examination, and results dates. When schedule syncStatus is loading or error, note that available records may be incomplete. Study totals are milliseconds for today and the current week.",
   "For chat, questions or recommendations, answer naturally without editing. For a requested change, including acceptance of a previous suggestion, choose the appropriate tools. Ask a short question only when you cannot reasonably identify the intended action or items.",
   "The initial week is already provided in display order. Use read_week if you need to inspect your working state again. Use the actual dates and exact IDs of the relevant occurrences; identical titles may belong to different tasks. A weekday without further qualification refers to the open week. Today is the supplied Seoul date.",
+  "For today's schedule, timetable.blocks is the complete current list of visible time blocks. timetable.tasks lists possible tasks, including unscheduled ones. Users can delete just a block and keep its task. If a past placement is missing from the current blocks, its time is now free unless another current block occupies it. Only use current block IDs for edits.",
   "Choose and combine tools yourself. Batch similar changes in one call. When all work is specified, include a short final reply in the last tool call; omit reply when you need tool results for another step.",
   "For a request to add a task with a time range today, call schedule_today_block with the title and both times. That single tool finds or creates the task and places its block. An add_tasks result alone never schedules a time block.",
+  "For several requested time blocks, call schedule_today_block once for each time range. Finish only after all requested blocks have been addressed.",
   "Changing when existing tasks happen is a move_tasks operation. Preserve their identities and keep unrelated items in place. Recreating an item destroys its history and linked data.",
   "Tool results are authoritative. A rolledBack error discards every staged change in this request; correct the call using the original week. Never claim to have changed the list through a text-only response.",
   "Respond concisely in the user's language, in plain text. Refer to titles and weekdays, not IDs, internal tools or JSON.",
@@ -89,12 +91,22 @@ function contentsFor(input) {
   if (typeof message !== "string" || !message.trim() || message.length > 8000 || typeof today !== "string" ||
       !Array.isArray(week) || week.length !== 7 || !week.every(day => day && typeof day.date === "string" && Array.isArray(day.tasks)) ||
       !Array.isArray(history) || history.length > 20 || !Array.isArray(steps) || steps.length > 8) throw invalid();
+  if (input.timetable != null && (!Array.isArray(input.timetable.blocks) ||
+      !input.timetable.blocks.every(block => block && typeof block.id === "string"))) throw invalid();
   const contents = [];
+  const currentBlocks = new Map((input.timetable?.blocks ?? []).map(block => [block.id, block]));
   for (const turn of history) {
     if (!turn || typeof turn.message !== "string" || typeof turn.reply !== "string" || !Array.isArray(turn.changes)) throw invalid();
     const parts = turn.card ? [{ text: "Trends 참고 자료\n" + JSON.stringify(turn.card) }] : [];
     contents.push({ role: "user", parts: [...parts, { text: turn.message }] });
-    const record = turn.changes.length ? "\n[실제 적용 기록] " + JSON.stringify(turn.changes) : "";
+    const pastChanges = turn.changes.map(change => {
+      if (change?.op !== "schedule_block" || change.block?.day !== today || !input.timetable) return change;
+      const current = currentBlocks.get(change.block.id);
+      return { ...change, currentStatus: !current ? "no_longer_scheduled"
+        : current.start === change.block.start && current.end === change.block.end && current.task === change.block.task
+          ? "still_scheduled" : "changed_since_this_turn" };
+    });
+    const record = pastChanges.length ? "\n[이 대화 시점의 과거 변경 기록] " + JSON.stringify(pastChanges) : "";
     contents.push({ role: "model", parts: [{ text: turn.reply + record }] });
   }
   contents.push({ role: "user", parts: [

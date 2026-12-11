@@ -28,6 +28,8 @@ async function generate(payload, signal) {
 
 export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites, qnetStatus }) {
   const { todos, blocks, commitTodos } = useContext(Context);
+  const planner = useRef({ todos, blocks });
+  useLayoutEffect(() => { planner.current = { todos, blocks }; }, [todos, blocks]);
   const [blockMotion,setBlockMotion] = useState(null);
   const [allTurns, setAllTurns] = useState(restoreConversation);
   const running = useRef(null);
@@ -71,12 +73,6 @@ export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites,
               favorite:[id,id+"-start",id+"-end"].some(key => favorites.includes(key)),
             })),
           },
-          statistics: {
-            thisWeek:statsForWeek(todos, 0, now),
-            lastWeek:statsForWeek(todos, -1, now),
-            thisMonth:statsForMonth(todos, 0, now),
-            studyMilliseconds:studyTotals(study, now.getTime()),
-          },
         };
         if (trend) {
           const {title,url,description,meta} = trend;
@@ -103,12 +99,26 @@ export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites,
             learning.assignments = (await response.json()).map(({title,course,due,submitted})=>({title,course,due,submitted}));
           } catch { signal.throwIfAborted(); learning.assignmentsError = "주간 LMS 과제를 조회하지 못했습니다."; }
         }
-        const result = await runWeekTurn({ todos, blocks, dates, today, message, history, generate: (payload,requestSignal) =>
-          generate({...payload,learning},requestSignal), signal });
+        function generateTurn(source) {
+          const statistics = {
+            thisWeek:statsForWeek(source.todos, 0, now), lastWeek:statsForWeek(source.todos, -1, now),
+            thisMonth:statsForMonth(source.todos, 0, now), studyMilliseconds:studyTotals(study, now.getTime()),
+          };
+          return runWeekTurn({ ...source, dates, today, message, history, signal, generate: (payload,requestSignal) =>
+            generate({...payload, learning: {...learning, statistics}}, requestSignal) });
+        }
+        let source = planner.current;
+        let result = await generateTurn(source);
+        // A manual change can land while Gemini is answering even a read-only question.
+        if (!result.changes.length && source !== planner.current) {
+          signal.throwIfAborted();
+          source = planner.current;
+          result = await generateTurn(source);
+        }
         signal.throwIfAborted();
-        const plan = result.blocks === blocks ? null : {expected:blocks,next:result.blocks};
-        if (result.changes.length && !commitTodos(todos, result.todos, result.deletions, plan)) {
-          throw Error("응답을 기다리는 동안 할 일이 바뀌었어요. 최신 목록으로 다시 요청해 주세요.");
+        const plan = result.blocks === source.blocks ? null : {expected:source.blocks,next:result.blocks};
+        if (source !== planner.current || (result.changes.length && !commitTodos(source.todos, result.todos, result.deletions, plan))) {
+          throw Error("응답을 기다리는 동안 할 일이나 시간표가 바뀌었어요. 최신 상태로 다시 요청해 주세요.");
         }
         if (plan) setBlockMotion(result.changes.filter(change => change.op === "schedule_block"));
         finish({ status: "done", reply: result.reply, changes: result.changes, card: learning.card });
