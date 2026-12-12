@@ -74,7 +74,7 @@ export function Exams({ all, status, retry, favorites, setFavorites }) {
             <th key={label} scope="col" colSpan={label === "원서접수 기간" ? 2 : 1}>{label}</th>)}</tr></thead>
           <tbody>{pageRows.map(exam => {
             const parts = exam.name.match(/^(.+) · (.+) · (필기|실기) 원서접수$/);
-            const monthUrl = exam.date ? `#todo?view=month&date=${exam.date}` : null;
+            const monthUrl = exam.date ? `#calendar?date=${exam.date}` : null;
             return <tr key={exam.id} className={monthUrl ? "exam-linked-row" : undefined}
               onClick={event => {
                 if (monthUrl && !event.target.closest("a, button")) window.location.hash = monthUrl;

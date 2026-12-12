@@ -129,9 +129,6 @@ input, textarea, select { min-width: 0; }
 .todo-view-picker + h1 { text-transform:none; }
 .workspace-heading:not(:has(+ .weekly-sheet)) { margin-bottom:var(--space-6); }
 .todo-view-picker { position:absolute; inset:0 0 auto auto; }
-.todo-split-button { display:grid; place-items:center; flex:none; width:44px; height:44px; color:var(--muted); }
-.todo-split-button svg { width:24px; height:24px; transform:translateY(2px); }
-.split-top-actions { display:flex; justify-content:flex-end; margin:0 auto 8px; }
 .app:not(.dark) .todo-workspace { background: #f5f5f5; }
 .planner-view { padding-block: var(--page-heading-gap) 56px; font-size: 15px; line-height: 1.55; }
 .planner-content { max-width:1160px; margin-inline:auto; }
@@ -170,16 +167,13 @@ input, textarea, select { min-width: 0; }
 
 .calendar-tools { margin-top:calc((1.05rem * 1.35 - 44px) / 2); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); }
 .todo-view-picker { display:flex; align-items:center; gap:6px; max-width:100%; color:var(--muted); }
-.todo-home { display:grid; place-items:center; width:44px; height:44px; flex:none; border-radius:10px; }
-.todo-home[aria-current] { color:var(--brand-accent); }
 .todo-view-toggle { position:relative; display:grid; grid-template-columns:repeat(var(--tab-count,3),minmax(0,1fr)); width:clamp(174px,20vw,216px); border-bottom:1px solid var(--border); }
 .todo-view-toggle :is(a,button) { color:var(--muted); white-space:nowrap; display:grid; place-items:center; height:43px; font:600 14px/1 var(--font-ui); }
 .todo-view-picker a:hover { color:var(--ink); }
 .todo-view-toggle :is(a[aria-current],button[aria-pressed=true]) { color:var(--brand-accent); }
 .todo-view-toggle::after { content:""; position:absolute; bottom:-1px; left:0; width:calc(100% / var(--tab-count,3)); height:3px; border-radius:3px; background:var(--brand-accent); pointer-events:none; transform:translateX(var(--tab-offset,0%)) scaleX(.64); }
-.todo-view-toggle[data-view=week] { --tab-offset:100%; }
-.todo-view-toggle[data-view=month] { --tab-offset:200%; }
-.todo-view-toggle[data-view=all]::after { opacity:0; }
+.todo-view-toggle[data-view=today] { --tab-offset:100%; }
+.todo-view-toggle[data-view=week] { --tab-offset:200%; }
 @media (prefers-reduced-motion:no-preference) {
   .todo-view-toggle::after { transition:transform 180ms ease-out, opacity 120ms ease-out; }
 }
@@ -514,7 +508,6 @@ input, textarea, select { min-width: 0; }
 .calendar-board { position:relative; }
 @media screen and (min-width:1100px) {
   .workspace-heading:has(.todo-view-picker),
-  .split-top-actions,
   .weekly-sheet > .week-switch,
   .weekly-sheet > :is(.week-grid:not(.all-todo-grid), .weekly-assignments, .task-workspace-layout),
   .planner-view > :is(.calendar-tools, .calendar-board) { width:92%; margin-inline:auto; }
@@ -546,19 +539,3 @@ input, textarea, select { min-width: 0; }
 
 :is([data-plan-task],.calendar-task-block) > .week-task-edit { flex:1 1 100%; min-width:0; }
 :is([data-plan-task],.calendar-task-block):has(> .week-task-edit) > :not(.week-task-edit) { display:none; }
-.todo-split-workspace { padding-block:var(--page-heading-gap) 24px; }
-.todo-split { display:grid; grid-template-columns:minmax(0,var(--split-left)) 14px minmax(0,var(--split-right)); align-items:stretch; }
-.todo-pane { container-type:inline-size; min-width:0; padding-inline:6px; }
-.split-view-options { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; margin-bottom:16px; }
-.split-view-options button { min-height:32px; padding:3px 12px; border:1px solid var(--border); border-radius:999px; color:var(--muted); font-size:13px; }
-.split-view-options button[aria-pressed=true] { border-color:var(--brand-accent); background:var(--selected); color:var(--brand-accent); font-weight:700; }
-.todo-split > [role=separator] { cursor:col-resize; touch-action:none; background:linear-gradient(to right, transparent calc(50% - 1px),var(--border) 50%,transparent calc(50% + 1px)); }
-.todo-split > [role=separator]:is(:hover,:focus-visible) { background:linear-gradient(to right,transparent 44%,var(--brand-accent) 45% 55%,transparent 56%); }
-.todo-pane .weekly-sheet > :is(.week-switch,.week-grid,.task-workspace-layout,.weekly-assignments) { width:100%; }
-.todo-pane .weekly-sheet:has(> .all-todo-grid) { padding-top:0; }
-@container (max-width:650px) {
-  .todo-pane .task-workspace-layout { grid-template-columns:minmax(0,1fr); }
-  .todo-pane .week-grid:not(.all-todo-grid) { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .todo-pane .calendar-board { overflow-x:auto; }
-  .todo-pane .calendar-sheet { min-width:430px; }
-}

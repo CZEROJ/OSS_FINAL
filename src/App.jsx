@@ -23,17 +23,9 @@ import { Icon } from "./components/ui";
 import { useStoredState } from "./components/useStoredState";
 import { dateKey } from "./data/planner";
 
-const todoViews = {all:"Home", home:"Today", dashboard:"Weekly", calendar:"Monthly"};
-const viewKeys = {all:"all",home:"today",dashboard:"week",calendar:"month"};
-function todoLink(left,right) {
-  const params = new URLSearchParams();
-  if (left !== "all") params.set("view",viewKeys[left]);
-  if (right) params.set("split",viewKeys[right]);
-  return "#todo" + (params.size ? "?" + params : "");
-}
-
 const pages = [
   ["todo", "Todo", 2],
+  ["calendar", "Calendar", 3],
   ["trends", "Trends", 5],
   ["exams", "Certification Schedule", 4], ["stats", "Statistics", 6],
 ];
@@ -78,20 +70,17 @@ function Workspace() {
   const [hash, setHash] = useState(() => window.location.hash);
   const [route, search] = hash.slice(1).split("?");
   const query = new URLSearchParams(search);
-  const section = pages.some(([key]) => key === route) ? route : "todo";
-  const monthly = section === "todo" && (route === "calendar" || query.get("view") === "month");
-  const daily = section === "todo" && !monthly && (route === "home" || query.get("view") === "today");
-  const all = section === "todo" && !daily && !monthly && route !== "assignments" && query.get("view") !== "week";
+  const requestedSection = pages.some(([key]) => key === route) ? route : "todo";
+  const section = requestedSection === "todo" && query.get("view") === "month" ? "calendar" : requestedSection;
+  const daily = section === "todo" && (route === "home" || query.get("view") === "today");
+  const all = section === "todo" && !daily && route !== "assignments" && query.get("view") !== "week";
   const [week,setWeek] = useState(0);
   const [bookmarks,setBookmarks] = useStoredState("planner-trend-bookmarks",[]);
   const [learningDraft,setLearningDraft] = useState(null);
   const dates = weekDates(today, daily ? 0 : week);
   const [chatOpen,setChatOpen] = useState(false);
-  const page = section === "todo" ? (monthly ? "calendar" : daily ? "home" : all ? "all" : "dashboard") : section;
+  const page = section === "todo" ? (daily ? "home" : all ? "all" : "dashboard") : section;
   const [sortModes, setSortModes] = useStoredState("planner-todo-sort-modes", {});
-  const right = section === "todo" && Object.keys(viewKeys).find(key => key !== page && viewKeys[key] === query.get("split"));
-  const [splitPercent,setSplitPercent] = useStoredState("planner-todo-split-percent",50);
-  const clampSplit = value => Math.max(25,Math.min(75,value));
   const [dark, setDark] = useStoredState("planner-theme", true);
   const [sidebarWidth, setSidebarWidth] = useStoredState("planner-sidebar-width", null);
   const [events, setEvents] = useStoredState("planner-events", []);
@@ -113,29 +102,12 @@ function Workspace() {
     return () => window.removeEventListener("hashchange", update);
   }, []);
 
-  const splitButton = <a className="todo-split-button" href={right ? todoLink(page) : todoLink(page,page === "home" ? "dashboard" : "home")}
-          aria-label={right ? "분할 닫기" : "화면 분할"}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-            {right ? <path d="m6 6 12 12M18 6 6 18"/> : <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></>}
-          </svg>
-        </a>;
   function renderTodo(view) {
     const sortMode = sortModes[view] ?? "manual";
     const setSortMode = mode => setSortModes(previous => ({...previous,[view]:mode}));
     if (view === "home") return <TaskWorkspace agentChanges={weekAgent.turns.at(-1)?.changes} blockMotion={weekAgent.blockMotion} sortMode={sortMode} setSortMode={setSortMode} saved={blocks} setSaved={setBlocks} today={today} todaysTodos={todaysTodos} filter={filter} setFilter={setFilter} events={events} />;
     if (view === "calendar") return <Calendar eventEdits={eventEdits} setEventEdits={setEventEdits} key={query.get("date") || "month"} initialDate={query.get("date")} add={add} events={events} setEvents={setEvents} />;
     return <Dashboard key={view} learningDraft={view === "all" ? learningDraft : null} all={view === "all"} sortMode={view === "all" ? sortMode : undefined} setSortMode={view === "all" ? setSortMode : undefined} today={today} dates={weekDates(today,week)} week={week} setWeek={setWeek} agentChanges={weekAgent.turns.at(-1)?.changes} />;
-  }
-  function pane(view,side) {
-    return <section className="todo-pane" aria-label={side === "left" ? "왼쪽 보기" : "오른쪽 보기"}>
-      <div className="split-view-options" role="group" aria-label={side === "left" ? "왼쪽 보기 선택" : "오른쪽 보기 선택"}>
-        {Object.entries(todoViews).map(([next,label]) => <button key={next} type="button" aria-pressed={next === view}
-          onClick={() => { window.location.hash = side === "left" ? todoLink(next,next === right ? page : right) : todoLink(next === page ? right : page,next); }}>
-          {label}
-        </button>)}
-      </div>
-      {renderTodo(view)}
-    </section>;
   }
   return (
       <div className={`app ${dark ? "dark" : ""}`} style={sidebarWidth == null ? undefined : { "--sidebar": sidebarWidth + "px" }}>
@@ -163,41 +135,19 @@ function Workspace() {
           <SidebarToday todos={todaysTodos} sortMode={sortModes.home ?? "manual"} dispatch={dispatch} />
           <SidebarResizeHandle width={sidebarWidth} onChange={setSidebarWidth} />
         </aside>
-        <main className={right ? "workspace todo-split-workspace" : page === "home" ? "workspace todo-workspace" : "workspace planner-view"}>
-          {!right && <div className="workspace-heading">
+        <main className={page === "home" ? "workspace todo-workspace" : "workspace planner-view"}>
+          <div className="workspace-heading">
           {section === "todo" && <>
             <nav className="todo-view-picker" aria-label="할 일 보기">
-            <a className="todo-home" href="#todo" aria-label="Home · 전체 할 일" aria-current={all ? "page" : undefined}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="m3 10 7.7-6.5a2 2 0 0 1 2.6 0L21 10" />
-                <path d="M5.5 10.5V19a1.5 1.5 0 0 0 1.5 1.5h10a1.5 1.5 0 0 0 1.5-1.5v-8.5M10 20v-5a2 2 0 0 1 4 0v5" />
-              </svg>
-            </a>
-            <div className="todo-view-toggle" lang="en" data-view={daily ? "today" : monthly ? "month" : all ? "all" : "week"}>
+            <div className="todo-view-toggle" lang="en" data-view={daily ? "today" : all ? "all" : "week"}>
+              <a href="#todo" aria-current={all ? "page" : undefined}>All</a>
               <a href="#todo?view=today" aria-current={daily ? "page" : undefined}>Today</a>
               <a href="#todo?view=week" aria-current={page === "dashboard" ? "page" : undefined}>Weekly</a>
-              <a href="#todo?view=month" aria-current={monthly ? "page" : undefined}>Monthly</a>
             </div>
-            {splitButton}
           </nav></>}
-          <h1 lang="en">{section === "todo" ? (all ? "TO DO LIST" : monthly ? "Monthly" : daily ? "Today" : "Weekly") : pages.find(([key]) => key === section)[1]}</h1>
-          </div>}
-          {section === "todo" && (right ? <>
-            <div className="split-top-actions">{splitButton}</div>
-            <div className="todo-split" style={{"--split-left":splitPercent+"fr","--split-right":(100-splitPercent)+"fr"}}>
-              {pane(page,"left")}
-              <div role="separator" tabIndex={0} aria-label="보기 너비 조절" aria-orientation="vertical" aria-valuemin={25} aria-valuemax={75} aria-valuenow={splitPercent}
-                onPointerDown={e => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId); }}
-                onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                  const rect = e.currentTarget.parentElement.getBoundingClientRect();
-                  setSplitPercent(clampSplit(Math.round((e.clientX-rect.left)*100/rect.width)));
-                } }}
-                onKeyDown={e => { if (["ArrowLeft","ArrowRight"].includes(e.key)) {
-                  e.preventDefault(); setSplitPercent(n => clampSplit(n+(e.key === "ArrowLeft" ? -2 : 2)));
-                } }} />
-              {pane(right,"right")}
-            </div>
-          </> : renderTodo(page))}
+          <h1 lang="en">{section === "todo" ? (all ? "TO DO LIST" : daily ? "Today" : "Weekly") : pages.find(([key]) => key === section)[1]}</h1>
+          </div>
+          {(section === "todo" || section === "calendar") && renderTodo(page)}
           {page === "trends" && <Trends busy={weekAgent.busy} onExplain={item => {
             if (weekAgent.ask(item.title + " 설명해 줘.", undefined, item)) {
               setChatOpen(true);

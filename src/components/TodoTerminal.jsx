@@ -209,7 +209,7 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
       case "cd": {
         const target = argument.toLowerCase().replace(/^\/+|\/+$/g, "") || "dashboard";
         if (["calendar", "monthly", "월간"].includes(target)) {
-          window.location.hash = "todo?view=month";
+          window.location.hash = "calendar";
           return "/calendar";
         }
         if (target === "today") {
