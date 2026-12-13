@@ -490,6 +490,7 @@ input, textarea, select { min-width: 0; }
 }
 .exam-pagination { margin:16px auto 0; }
 :is(.period-navigation,.exam-pagination) button { min-width:32px; height:44px; padding:0 5px; color:var(--muted); font-weight:600; }
+.period-navigation button { height:43px; }
 :is(.period-navigation,.exam-pagination) button:hover:enabled { color:var(--brand-accent); }
 .exam-pagination button[aria-current=page], .period-navigation .stats-period { position:relative; color:var(--brand-accent); }
 .exam-pagination button[aria-current=page]::after, .period-navigation .stats-period::after { content:""; position:absolute; bottom:-1px; inset-inline:18%; height:3px; border-radius:3px; background:var(--brand-accent); }

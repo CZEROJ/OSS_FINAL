@@ -88,12 +88,15 @@ const languageColors = {
   "C++": "#de729d", "C#": "#68a653", Ruby: "#ce5252", Shell: "#89b55a",
 };
 
-function TrendMeta({ meta, repository }) {
+function TrendMeta({ meta, repository, featured }) {
   if (!repository) return <small>{meta}</small>;
   const [language, stars] = (meta || "").split(/\s*·\s*★\s*/);
   return <small className="trend-meta">
     {language && <span className="trend-language" style={{ "--language": languageColors[language] }}>{language}</span>}
-    {stars && <span className="trend-stars" aria-label={"스타 " + stars}>★ {stars}</span>}
+    {stars && <span className="trend-stars" aria-label={(featured ? "1위, 스타 " : "스타 ") + stars}>
+      {featured && <span className="trend-flame" aria-hidden="true" />}
+      ★ {stars}
+    </span>}
   </small>;
 }
 
@@ -107,7 +110,6 @@ export function Trends({ bookmarks,setBookmarks,onStudy,onExplain,busy }) {
   return <section className="learning-page planner-content">
     <StickyToolbar className="trends-tools">
       <Segments underline label="트렌드 보기" options={["저장소","소식","북마크"]} selected={tab} onChange={setTab}/>
-      {tab === "저장소" && <small>최근 30일 내 생성 · 스타 많은 순</small>}
     </StickyToolbar>
     {error ? <p role="status">{error} <button onClick={retry}>다시 시도</button></p> : !rows ? <p role="status">불러오는 중…</p> :
       !rows.length ? <p className="trend-empty" role="status">{tab === "북마크" ? "관심 있는 저장소나 소식의 ☆을 눌러 여기에 저장하세요." : "표시할 항목이 없어요."}</p> :
@@ -118,7 +120,7 @@ export function Trends({ bookmarks,setBookmarks,onStudy,onExplain,busy }) {
         return <li key={item.url} className={featured ? "trend-featured" : undefined}>
           {repository && <RepoCover item={item} />}
           <div className="trend-copy">
-            <TrendMeta meta={item.meta} repository={repository} />
+            <TrendMeta meta={item.meta} repository={repository} featured={featured} />
             <h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3>
             {item.description && <p>{item.description}</p>}
           </div>

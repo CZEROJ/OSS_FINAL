@@ -14,7 +14,7 @@ export default async function trends(req,res) {
   if (cached?.until > Date.now()) return res.end(cached.body);
   try {
     const since = new Date(Date.now()-30*86400000).toISOString().slice(0,10);
-    const query = new URLSearchParams({ q:"created:>=" + since + " fork:false" + (lang ? " language:" + lang : ""), sort:"stars", order:"desc", per_page:"10" });
+    const query = new URLSearchParams({ q:"created:>=" + since + " fork:false" + (lang ? " language:" + lang : ""), sort:"stars", order:"desc", per_page:"11" });
     const response = await fetch(news ? "https://github.blog/changelog/feed/" : "https://api.github.com/search/repositories?" + query,
       {headers:{"User-Agent":"Twodolist"}, signal:AbortSignal.timeout(15000)});
     if (!response.ok) throw Error();
