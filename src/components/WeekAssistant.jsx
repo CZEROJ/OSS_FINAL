@@ -1,13 +1,31 @@
 import { useEffect, useRef, useState } from "react";
 import spark from "../assets/gemini-spark.svg";
 import { AssistantDock } from "./AssistantDock";
+import { ChatChart } from "./ChatChart";
 import "./WeekAssistant.css";
+
+const bullet = /^\s*[•*-]\s+/;
+
+function Summary({ lines }) {
+  return <div className="week-chat-summary">
+    <p>{lines[0]}</p>
+    <ul>{lines.slice(1).map((line, index) => {
+      const item = line.replace(bullet, "");
+      const split = item.indexOf(" — ");
+      return <li key={index}>{split > 0
+        ? <><strong>{item.slice(0, split)}</strong> {item.slice(split + 3)}</>
+        : item}</li>;
+    })}</ul>
+  </div>;
+}
 
 function ChatReply({ turn, log }) {
   const visual = useRef(null);
   const [animate] = useState(() => turn.status === "pending" &&
     !window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const reveal = animate && turn.status === "done";
+  const lines = turn.status === "done" ? turn.reply.split(/\r?\n/).filter(line => line.trim()) : [];
+  const summary = lines.length > 1 && !bullet.test(lines[0]) && lines.slice(1).every(line => bullet.test(line));
+  const reveal = animate && turn.status === "done" && !summary && !turn.chart;
   useEffect(() => {
     if (!reveal) return;
     const letters = Array.from(turn.reply);
@@ -25,6 +43,7 @@ function ChatReply({ turn, log }) {
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
   }, [reveal, turn.reply, log]);
+  if (summary) return <Summary lines={lines} />;
   return <p data-status={turn.status}>{turn.status === "pending"
     ? <>응답을 준비하고 있어요<span className="week-chat-dots" aria-hidden="true">…</span></>
     : reveal ? <><span className="week-chat-sr">{turn.reply}</span><span ref={visual} aria-hidden="true" /></> : turn.reply}</p>;
@@ -73,6 +92,7 @@ export function WeekAssistant({ agent, open, setOpen }) {
             <img src={spark} alt="Gemini" />
             <div>
               <ChatReply turn={turn} log={log} />
+              {turn.chart && <ChatChart chart={turn.chart} />}
               {!!turn.changes?.length && <small>Todo 변경 {turn.changes.length}건</small>}
             </div>
           </div>

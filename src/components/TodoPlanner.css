@@ -24,7 +24,7 @@
 .todo-terminal[data-mode="gemini"] { width: min(1000px, calc(100% - 2 * var(--terminal-gap))); height: min(64dvh, 560px); font-size: 17px; }
 .terminal-controls { display: flex; align-items: center; gap: 12px; }
 .terminal-resize { min-width: 32px; cursor: nesw-resize; touch-action: none; user-select: none; font-size: 20px; }
-.terminal-help h3 { margin: 10px 0 2px; color: #70d99c; font: inherit; font-weight: 700; }
+.terminal-help h3 { margin: 10px 0 2px; color: #70d99c; font-size: inherit; font-weight: 700; }
 .todo-terminal header button { min-height: 44px; color: inherit; border: 0; background: transparent; }
 .terminal-leave kbd { font: 12px/1.2 var(--font-ui); border: 1px solid #686674; border-radius: 4px; padding: 2px 4px; }
 .terminal-banner {

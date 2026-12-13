@@ -24,7 +24,7 @@
 }
 .digital-calendar {
   display:flex; justify-content:space-between; margin-bottom:7px;
-  font:600 10px/1.2 monospace; letter-spacing:.08em; text-transform:uppercase;
+  font:600 10px/1.2 var(--font-ui); letter-spacing:.08em; text-transform:uppercase;
 }
 .sidebar-clock .digital-readout { width:100%; }
 .flip-face { display:flex; gap:4px; justify-content:center; width:min(100%,164px); }

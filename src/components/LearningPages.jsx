@@ -6,6 +6,7 @@ import { RepoCover } from "./RepoCover";
 import { Context } from "./context/TodoContext";
 
 import { dateKey } from "../data/planner";
+import { courseLabel } from "../data/assignmentDeadlines";
 import spark from "../assets/gemini-spark.svg";
 import "./LearningPages.css";
 
@@ -32,10 +33,11 @@ const dueDate = new Intl.DateTimeFormat("ko-KR",{ timeZone:"Asia/Seoul",month:"n
 const dueTime = new Intl.DateTimeFormat("ko-KR", { timeZone:"Asia/Seoul", hour:"2-digit", minute:"2-digit", hourCycle:"h23" });
 
 export function DeadlineCard({ item, board = false }) {
+  const course = courseLabel(item.course);
   return <div className="week-task deadline-row">
-    {board && <small className="assignment-course">{item.course}</small>}
+    {board && <small className="assignment-course">{course}</small>}
     <TitlePreview title={item.title} className="week-task-title">
-    <small>{item.course}</small>
+    <small>{course}</small>
     <time dateTime={item.due}>{dueDate.format(new Date(item.due))} 마감</time>
     {item.submitted && <small>제출 완료</small>}
     {item.url && <a href={item.url} target="_blank" rel="noreferrer">LMS에서 보기</a>}
@@ -48,7 +50,9 @@ export function DeadlineCard({ item, board = false }) {
   </div>;
 }
 
-export function WeeklyAssignments({ dates, visible }) {
+const assignmentDays = ["월", "화", "수", "목", "금", "토", "일"];
+
+export function WeeklyAssignments({ dates, today, visible }) {
   const { assignments, syncDeadlines } = useContext(Context);
   const {items, error, retry} = useFeed("/api/assignments?week="+dates[0]);
   const sync = useEffectEvent(records => syncDeadlines(dates, records));
@@ -59,10 +63,15 @@ export function WeeklyAssignments({ dates, visible }) {
   return <section className="weekly-assignments" aria-label="이번 주 과제 칸반 보드">
     {error && <p role="status">{error} <button onClick={retry}>다시 시도</button></p>}
     {!items && !error && !rows.length ? <p role="status">과제 불러오는 중…</p> :
-      <div className="assignment-board" role="region" aria-label="월요일부터 일요일까지 과제 마감 일정" tabIndex={0}>{dates.map((date,index) => {
+      <div className="assignment-board" role="region" aria-label="월요일부터 일요일까지 과제 마감 일정" tabIndex={0}>
+        <div className="weekday-grid" aria-hidden="true">
+          {assignmentDays.map(day => <span key={day}>{day}</span>)}
+        </div>
+        {dates.map((date,index) => {
         const cards = rows.filter(item => dateKey(new Date(item.due)) === date);
-        return <section key={date} className="assignment-lane">
-          <h2>{["월","화","수","목","금","토","일"][index]} <time dateTime={date}>{date.slice(5).replace("-", ".")}</time>
+        return <section key={date} className="assignment-lane" aria-current={date === today ? "date" : undefined}>
+          <h2 aria-label={date + " " + assignmentDays[index] + "요일"}>
+            <time dateTime={date}>{Number(date.slice(-2))}</time>
             {index === 6 && <button type="button" className="assignment-refresh" onClick={retry} aria-label="과제 새로고침">↻</button>}
           </h2>
           {cards.map(item=><article key={item.id}>
@@ -73,24 +82,54 @@ export function WeeklyAssignments({ dates, visible }) {
   </section>;
 }
 
+const languageColors = {
+  JavaScript: "#e2c332", TypeScript: "#438bd1", Python: "#549acf",
+  Java: "#d18345", Rust: "#da8263", Go: "#23adbf", Swift: "#f47446",
+  "C++": "#de729d", "C#": "#68a653", Ruby: "#ce5252", Shell: "#89b55a",
+};
+
+function TrendMeta({ meta, repository }) {
+  if (!repository) return <small>{meta}</small>;
+  const [language, stars] = (meta || "").split(/\s*·\s*★\s*/);
+  return <small className="trend-meta">
+    {language && <span className="trend-language" style={{ "--language": languageColors[language] }}>{language}</span>}
+    {stars && <span className="trend-stars" aria-label={"스타 " + stars}>★ {stars}</span>}
+  </small>;
+}
+
 export function Trends({ bookmarks,setBookmarks,onStudy,onExplain,busy }) {
   const [tab,setTab] = useState("저장소");
-
-
   const {items,error,retry} = useFeed(tab === "북마크" ? null : "/api/trends?view="+(tab === "소식" ? "news" : "repos"));
   const rows = tab === "북마크" ? bookmarks : items;
   function toggle(item) {
     setBookmarks(previous=>previous.some(row=>row.url===item.url) ? previous.filter(row=>row.url!==item.url) : [item,...previous]);
   }
   return <section className="learning-page planner-content">
-    <StickyToolbar className="trends-tools"><Segments underline label="트렌드 보기" options={["저장소","소식","북마크"]} selected={tab} onChange={setTab}/></StickyToolbar>
+    <StickyToolbar className="trends-tools">
+      <Segments underline label="트렌드 보기" options={["저장소","소식","북마크"]} selected={tab} onChange={setTab}/>
+      {tab === "저장소" && <small>최근 30일 내 생성 · 스타 많은 순</small>}
+    </StickyToolbar>
     {error ? <p role="status">{error} <button onClick={retry}>다시 시도</button></p> : !rows ? <p role="status">불러오는 중…</p> :
-      <ul className={tab === "소식" ? "trends-list" : "trend-grid"}>{rows.map(item=>{
+      !rows.length ? <p className="trend-empty" role="status">{tab === "북마크" ? "관심 있는 저장소나 소식의 ☆을 눌러 여기에 저장하세요." : "표시할 항목이 없어요."}</p> :
+      <ul className={tab === "소식" ? "trends-list" : "trend-grid"}>{rows.map((item, index)=>{
         const saved = bookmarks.some(row=>row.url === item.url);
-        return <li key={item.url}><button type="button" className="trend-explain" disabled={busy} onClick={() => onExplain(item)} aria-label={item.title + " Gemini 설명"}><img src={spark} alt="" /></button>{/^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/.test(item.url) && <RepoCover item={item} />}
-          <div className="trend-copy"><small>{item.meta}</small><h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3>{item.description && <p>{item.description}</p>}</div>
-          <div className="trend-actions"><button aria-label={item.title+" 북마크"} aria-pressed={saved} onClick={()=>toggle(item)}>{saved ? "★" : "☆"}</button>
-            <button onClick={()=>onStudy(item)}>학습에 추가</button></div></li>;
-      })}{!rows.length && tab !== "북마크" && <li>표시할 항목이 없어요.</li>}</ul>}
+        const repository = /^https:\/\/github\.com\/[^/]+\/[^/]+\/?$/.test(item.url);
+        const featured = tab === "저장소" && index === 0;
+        return <li key={item.url} className={featured ? "trend-featured" : undefined}>
+          {repository && <RepoCover item={item} />}
+          <div className="trend-copy">
+            <TrendMeta meta={item.meta} repository={repository} />
+            <h3><a href={item.url} target="_blank" rel="noreferrer">{item.title}</a></h3>
+            {item.description && <p>{item.description}</p>}
+          </div>
+          <div className="trend-actions">
+            <button className="bookmark" aria-label={item.title+" 북마크"} aria-pressed={saved} onClick={()=>toggle(item)}>{saved ? "★" : "☆"}</button>
+            <button type="button" className="trend-explain" disabled={busy} onClick={() => onExplain(item)} aria-label={item.title + " Gemini 설명"}>
+              <img src={spark} alt="" />AI 설명
+            </button>
+            <button className="trend-study" onClick={()=>onStudy(item)}>학습에 추가</button>
+          </div>
+        </li>;
+      })}</ul>}
   </section>;
 }

@@ -85,6 +85,7 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
   const log = useRef(null);
   const [input, setInput] = useState("");
   const [geminiSession, setGeminiSession] = useState(null);
+  const [showWelcome, setShowWelcome] = useState(false);
   const [entries, setEntries] = useState([{ id: "intro", at: 0, result: "add 발표준비 --d 12.08 --i 80 · 검색 발표\n전체 명령은 help, Gemini 대화는 gemini login을 입력하세요." }]);
   const [clearedAt, setClearedAt] = useState(-1);
   const [candidates, setCandidates] = useState(null);
@@ -96,7 +97,7 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
     id: turn.id, at: turn.at, prefix: "gemini ›", line: turn.message,
     result: turn.status === "pending" ? "Gemini가 응답하고 있어요…" : turn.reply,
   }));
-  const output = geminiSession ? conversation
+  const output = geminiSession ? (showWelcome ? [] : conversation)
     : [...entries, ...conversation.filter(turn => turn.at > clearedAt)].sort((a, b) => a.at - b.at);
 
   function open() {
@@ -209,7 +210,7 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
       case "cd": {
         const target = argument.toLowerCase().replace(/^\/+|\/+$/g, "") || "dashboard";
         if (["calendar", "monthly", "월간"].includes(target)) {
-          window.location.hash = "todo?view=month";
+          window.location.hash = "calendar";
           return "/calendar";
         }
         if (target === "today") {
@@ -232,6 +233,7 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
       case "gemini":
         if (argument.toLowerCase() === "login") {
           setGeminiSession(new AbortController());
+          setShowWelcome(true);
           return "Gemini 대화를 시작했어요.";
         }
         return argument ? { message: argument } : "gemini login을 입력하면 대화를 시작해요.";
@@ -249,6 +251,7 @@ export function TodoTerminal({ page, pages, todos, today, add, dispatch, setFilt
       setClearedAt(Date.now());
     } else if (result?.message !== undefined) {
       if (!agent.ask(result.message, geminiSession?.signal)) return;
+      if (geminiSession) setShowWelcome(false);
     } else {
       const entry = { id: crypto.randomUUID(), at: Date.now(), line, result };
       setEntries(previous => [...previous, entry]);

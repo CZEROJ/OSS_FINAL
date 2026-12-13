@@ -81,7 +81,7 @@ export function SidebarClock({ study, controlStudy }) {
         <circle cx="80" cy="80" r="26" fill="#ac5a43" />
         <path d="M55 87h50a26 26 0 0 1-50 0" fill="#823e33" />
       </g>}
-      {dress && <g fill="var(--rim)" fontFamily="Georgia, serif" textAnchor="middle" fontSize="14">
+      {dress && <g fill="var(--rim)" textAnchor="middle" fontSize="14">
         <circle cx="80" cy="80" r="69" fill="none" stroke="var(--rim)" strokeWidth=".65"/>
         <text x="80" y="43">XII</text><text x="125" y="85">III</text><text x="80" y="129">VI</text><text x="36" y="85">IX</text>
       </g>}

@@ -60,6 +60,7 @@ export function pinScreen(failed) {
     } catch {}
   </script>
   <style>
+    @import url("https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css");
     * { box-sizing:border-box }
     :root { color-scheme:light; --paper:#f5f5f5; --text:#222; --accent:#187447; --rule:#8daa98; --ghost:#a5cdb5; --muted:#565e59; --edge:#78827b; --error:#992f33 }
     :root[data-theme=dark] { color-scheme:dark }
@@ -71,7 +72,7 @@ export function pinScreen(failed) {
         --muted:light-dark(#565e59,#bdc7c0); --edge:light-dark(#78827b,#77887d); --error:light-dark(#992f33,#ffb8b8)
       }
     }
-    body { margin:0; background:var(--paper); color:var(--text); font-family:system-ui,sans-serif }
+    body { margin:0; background:var(--paper); color:var(--text); font-family:"Pretendard Variable",Pretendard,system-ui,sans-serif }
     .paper-waves { position:fixed; inset:auto 0 0; height:clamp(115px,31svh,360px); overflow:hidden;
       pointer-events:none; color:var(--accent); opacity:.4;
       mask-image:linear-gradient(to bottom,transparent,#000 62%) }
@@ -86,7 +87,7 @@ export function pinScreen(failed) {
       @keyframes paper-flow { to { transform:translateX(-480px) } }
     }
     form { position:relative; width:max-content; max-width:100% }
-    h1 { margin:0; font:700 clamp(56px,7.8vw,134px)/1 Georgia,serif; letter-spacing:-.055em }
+    h1 { margin:0; font-size:clamp(56px,7.8vw,134px); font-weight:700; line-height:1; letter-spacing:-.055em }
     .brand-do { color:var(--accent) }
     .brand-list { font-weight:400 }
     label { display:flex; align-items:center; gap:12px; width:min(68%,310px); min-width:150px;
@@ -94,7 +95,7 @@ export function pinScreen(failed) {
     label:focus-within { border-color:var(--accent); box-shadow:0 1px var(--accent) }
     label svg { width:19px; height:22px; flex:none; color:var(--muted) }
     input { width:100%; min-width:0; padding:10px 0; border:0; background:transparent; color:var(--text);
-      caret-color:var(--accent); font:500 18px/1.4 ui-monospace,Consolas,monospace; letter-spacing:.22em }
+      caret-color:var(--accent); font:500 18px/1.4 "Pretendard Variable",Pretendard,system-ui,sans-serif; letter-spacing:.22em }
     input:focus { outline:0 }
     input::placeholder { color:var(--muted); font-size:15px; letter-spacing:.16em; opacity:1 }
     label:has([aria-invalid=true]) { border-color:var(--error) }

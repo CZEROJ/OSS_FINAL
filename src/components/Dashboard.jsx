@@ -150,7 +150,7 @@ export function Dashboard({ today, dates, week, setWeek, agentChanges, all = fal
       <label className="assignment-filter"><input type="checkbox" role="switch" checked={assignmentsOnly} onChange={e => setAssignmentsOnly(e.target.checked)} />이번주 과제 일정</label>
     </nav>}
     {!all && <>
-      <WeeklyAssignments dates={dates} visible={assignmentsOnly} />
+      <WeeklyAssignments dates={dates} today={today} visible={assignmentsOnly} />
     </>}
     {(all || !assignmentsOnly) && <div className={all ? "week-grid all-todo-grid" : "week-grid"}>
       <form className="weekly-entry" onSubmit={add}>

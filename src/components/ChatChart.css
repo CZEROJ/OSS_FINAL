@@ -1,0 +1,41 @@
+.chat-chart {
+  display: grid;
+  gap: 12px;
+  margin: 14px 0 0;
+  padding: 14px;
+  border: 1px solid var(--chat-line);
+  border-radius: 14px;
+  background: light-dark(#f7faf7, var(--item-bg));
+  color: var(--chat-ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.chat-chart figcaption { font-size: 15px; font-weight: 700; }
+.chat-metric { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.chat-ring {
+  display: grid;
+  place-items: center;
+  width: 66px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, light-dark(#f7faf7, var(--item-bg)) 76%, transparent 78%),
+    conic-gradient(light-dark(#29704c, var(--brand-accent)) var(--progress), light-dark(#dbe7df, #505853) 0);
+  font-weight: 750;
+}
+.chat-meter { margin-top: 5px; border-radius: 5px; background: light-dark(#dbe7df, #505853); }
+.chat-meter div { height: 8px; background: light-dark(#29704c, var(--brand-accent)); border-radius: inherit; }
+.chat-bars { display: flex; align-items: end; margin-top: -8px; font-size: 13px; }
+.chat-bars > div { flex: 1; display: grid; justify-items: center; gap: 3px; }
+.chat-bars > div > div { width: min(60%, 23px); background: light-dark(#38805b, var(--brand-accent)); border-radius: 4px 4px 0 0; }
+.chat-bars span:last-child { color: var(--chat-muted); }
+.chat-deadlines { display: grid; gap: 7px; padding-top: 10px; border-top: 1px solid var(--chat-line); }
+.chat-deadlines > div { display: grid; grid-template-columns: 4em 3.5em 1fr; }
+.chat-deadlines > div strong { color: light-dark(#97401e, #ffb48c); }
+.chat-deadlines span:first-of-type { color: var(--chat-muted); }
+.chat-levels { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.chat-levels span { padding: 6px; border-radius: 7px; background: light-dark(#e9eceb, var(--border)); text-align: center; }
+.chat-levels [data-level="high"] { color: light-dark(#8d3024, #ffb4ac); background: light-dark(#fbe5df, #532f30); }
+.chat-levels [data-level="medium"] { color: light-dark(#775008, #ffda8a); background: light-dark(#fff0cc, #4c3c22); }
+.chat-levels [data-level="low"] { color: light-dark(#215438, #a3e7bf); background: light-dark(#def0e5, var(--selected)); }

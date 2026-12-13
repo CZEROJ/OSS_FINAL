@@ -10,6 +10,7 @@ import { Context } from "./context/TodoContext";
 import { eventOnDate } from "../api/qnet";
 import { registrationEvents } from "../../shared/qnetEvents.js";
 import { dateKey, todoDate } from "../data/planner";
+import { courseLabel } from "../data/assignmentDeadlines";
 
 const weekdays = ["일", "월", "화", "수", "목", "금", "토"];
 function ColorPalette({ label, value, onChange, recent, textColor = false }) {
@@ -60,8 +61,8 @@ export function Calendar({ events, setEvents, eventEdits, setEventEdits, initial
     const form = editorForm.current;
     function position() {
       const cell = editor.anchor.getBoundingClientRect();
-      form.style.width = Math.min(document.documentElement.clientWidth - 16, Math.max(280, cell.width)) + "px";
-      form.style.left = Math.max(0, Math.min(cell.left, document.documentElement.clientWidth - form.offsetWidth)) + "px";
+      form.style.width = cell.width + "px";
+      form.style.left = Math.max(0, Math.min(cell.left, document.documentElement.clientWidth - cell.width)) + "px";
       form.style.top = Math.max(0, Math.min(cell.top - 36, window.innerHeight - form.offsetHeight)) + "px";
     }
     function dismissOutside(event) {
@@ -70,6 +71,7 @@ export function Calendar({ events, setEvents, eventEdits, setEventEdits, initial
     position();
     const observer = new ResizeObserver(position);
     observer.observe(form);
+    observer.observe(editor.anchor);
     const titleInput = form.querySelectorAll("textarea")[editor.focusIndex];
     titleInput?.focus({ preventScroll: true });
     if (titleInput) titleInput.setSelectionRange(titleInput.value.length, titleInput.value.length);
@@ -212,10 +214,10 @@ export function Calendar({ events, setEvents, eventEdits, setEventEdits, initial
           return <div key={key} data-tint={dayColors[key]} style={{ "--cell-tint": colorValue(dayColors[key]) || undefined }} data-selected={selected === key} className={`calendar-cell ${date.getMonth() !== month.getMonth() ? "outside" : ""}`}
             onClick={e => { if (e.target === e.currentTarget) select(key); }}
             onDoubleClick={e => { if (e.target === e.currentTarget) edit(e); }}>
-            <button className="cell-add" aria-label={key + " 할 일 추가"} aria-expanded={editing} aria-current={key === today ? "date" : undefined} onClick={e => edit(e)}><b>{date.getDate()}</b><span aria-hidden="true">＋</span></button>
+            <button className="cell-add" aria-label={key + " 할 일 추가"} aria-expanded={editing} aria-current={key === today ? "date" : undefined} onClick={e => edit(e)}><b>{date.getDate()}</b></button>
             {deadlines.map(todo => <div className="calendar-task-block calendar-deadline" key={todo.id}>
               <TitlePreview title={todo.task} className="scheduled-title" onClick={() => select(key)}>
-                {todo.assignment && <><span>{todo.assignment.course}</span>
+                {todo.assignment && <><span>{courseLabel(todo.assignment.course)}</span>
                   <time dateTime={todo.assignment.due}>{new Date(todo.assignment.due).toLocaleString("ko-KR", {timeZone:"Asia/Seoul"})} 마감</time>
                   {todo.assignment.url && <a href={todo.assignment.url} target="_blank" rel="noreferrer">LMS에서 보기</a>}</>}
               </TitlePreview><strong>마감</strong>
