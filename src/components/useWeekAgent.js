@@ -3,6 +3,7 @@ import { Context } from "./context/TodoContext";
 import { runWeekTurn } from "../data/weekAgent";
 import { statsForMonth, statsForWeek } from "../data/stats";
 import { studyTotals } from "../data/studyTimer";
+import { chartTopic, chatChart } from "../data/chatChart";
 
 const sessionKey = "planner-week-agent-conversation";
 
@@ -65,6 +66,7 @@ export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites,
     async function run() {
       try {
         const now = new Date();
+        const topic = trend ? undefined : chartTopic(message);
         const learning = {
           certificationSchedule: {
             syncStatus:qnetStatus,
@@ -92,7 +94,7 @@ export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites,
         if (/북마크|트렌드|관심 저장소|bookmark/i.test(message)) {
           learning.bookmarks = bookmarks.slice(0,30).map(({title,url}) => ({title,url}));
         }
-        if (/과제|마감|시험|추천|안 겹|LMS/i.test(message)) {
+        if (topic === "assignments" || /과제|마감|시험|추천|안 겹|LMS/i.test(message)) {
           try {
             const response = await fetch("/api/assignments?week="+start,{signal});
             if (!response.ok) throw Error();
@@ -100,12 +102,12 @@ export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites,
           } catch { signal.throwIfAborted(); learning.assignmentsError = "주간 LMS 과제를 조회하지 못했습니다."; }
         }
         function generateTurn(source) {
-          const statistics = {
+          learning.statistics = {
             thisWeek:statsForWeek(source.todos, 0, now), lastWeek:statsForWeek(source.todos, -1, now),
             thisMonth:statsForMonth(source.todos, 0, now), studyMilliseconds:studyTotals(study, now.getTime()),
           };
           return runWeekTurn({ ...source, dates, today, message, history, signal, generate: (payload,requestSignal) =>
-            generate({...payload, learning: {...learning, statistics}}, requestSignal) });
+            generate({...payload, learning}, requestSignal) });
         }
         let source = planner.current;
         let result = await generateTurn(source);
@@ -121,7 +123,9 @@ export function useWeekAgent(dates, today, bookmarks, { study, exams, favorites,
           throw Error("응답을 기다리는 동안 할 일이나 시간표가 바뀌었어요. 최신 상태로 다시 요청해 주세요.");
         }
         if (plan) setBlockMotion(result.changes.filter(change => change.op === "schedule_block"));
-        finish({ status: "done", reply: result.reply, changes: result.changes, card: learning.card });
+        const chart = !result.changes.length && topic
+          ? chatChart({ topic, message, dates, today, now, todos: source.todos, learning }) : undefined;
+        finish({ status: "done", reply: result.reply, changes: result.changes, card: learning.card, chart });
       } catch (error) {
         let reply = error.message;
         if (signal.aborted) reply = typeof signal.reason === "string" ? signal.reason : "요청을 중단했어요.";

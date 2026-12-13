@@ -90,10 +90,20 @@ function Workspace() {
   const exams = examPeriods(events, eventEdits);
   const weekAgent = useWeekAgent(dates, today, bookmarks, { study, exams, favorites, qnetStatus:qnet.status });
   const settings = useRef(null);
+  const drawer = useRef(null);
+  const [mobile, setMobile] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const resize = () => setMobile(media.matches);
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
+  const Sidebar = mobile ? "dialog" : "aside";
   const [githubLogin, setGithubLogin] = useStoredState("planner-github-login", "CZEROJ");
 
   useEffect(() => {
     const update = () => {
+      if (drawer.current?.open) drawer.current.close();
       if (window.location.hash !== "#todo") setLearningDraft(null);
       setHash(window.location.hash);
       window.scrollTo(0, 0);
@@ -123,18 +133,26 @@ function Workspace() {
             </button>
             <button className="settings-button" aria-label="설정" title="설정" aria-haspopup="dialog" onClick={() => settings.current.showModal()}><Icon name="todo-7" /></button>
             <GithubProfile login={githubLogin} />
+            {mobile && <button className="menu-toggle" aria-label="메뉴 열기" aria-haspopup="dialog" aria-controls="planner-sidebar" onClick={() => drawer.current.showModal()}>
+              <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
+            </button>}
           </div>
         </header>
-        <aside className="sidebar" id="planner-sidebar">
+        <Sidebar className="sidebar" id="planner-sidebar" ref={drawer} aria-label="메뉴" onClick={mobile ? event => {
+          if (event.target !== event.currentTarget) return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < bounds.left || event.clientX > bounds.right) drawer.current.close();
+        } : undefined}>
+          {mobile && <div className="drawer-heading"><strong>메뉴</strong><button className="menu-toggle" aria-label="메뉴 닫기" onClick={() => drawer.current.close()}>×</button></div>}
           <nav aria-label="주 메뉴">
-            {pages.map(([key, label, icon]) => <a key={key} href={`#${key}`} aria-current={section === key ? "page" : undefined}>
+            {pages.map(([key, label, icon]) => <a key={key} href={`#${key}`} onClick={mobile ? () => drawer.current.close() : undefined} aria-current={section === key ? "page" : undefined}>
               <Icon name={`todo-${icon}`} />{key === "exams" ? "Certification" : label}
             </a>)}
           </nav>
           <SidebarClock study={study} controlStudy={controlStudy} />
           <SidebarToday todos={todaysTodos} sortMode={sortModes.home ?? "manual"} dispatch={dispatch} />
           <SidebarResizeHandle width={sidebarWidth} onChange={setSidebarWidth} />
-        </aside>
+        </Sidebar>
         <main className={page === "home" ? "workspace todo-workspace" : "workspace planner-view"}>
           <div className="workspace-heading">
           {section === "todo" && <>

@@ -3,18 +3,26 @@ import { Fragment, useState } from "react";
 
 import { StickyToolbar } from "./StickyToolbar";
 import { Segments } from "./ui";
-import { dateKey, dDay, formatTodoDate } from "../data/planner";
+import { dateKey, dDay } from "../data/planner";
 
 
 const pageSize = 10;
 const tabs = ["전체 일정", "남은 일정", "관심 목록"];
 
+function ExamTitle({ name }) {
+  const parts = name.match(/^(.+) · (.+) · (필기|실기) 원서접수$/);
+  return <div>
+    <h3>{parts ? parts[1] : name}</h3>
+    {parts && <small>{parts[2]} ({parts[3]})</small>}
+  </div>;
+}
+
 function ScheduleDates({ dates }) {
   const { start, end } = dates ?? {};
   const first = start || end;
   return <div className="exam-date-range">
-    {first ? <time dateTime={first}>{formatTodoDate(first)}</time> : <span className="muted">미등록</span>}
-    {start && end && start !== end && <> – <time dateTime={end}>{formatTodoDate(end)}</time></>}
+    {first ? <time dateTime={first}>{first}</time> : <span className="muted">미등록</span>}
+    {start && end && start !== end && <> ~ <time dateTime={end}>{end}</time></>}
   </div>;
 }
 
@@ -70,36 +78,33 @@ export function Exams({ all, status, retry, favorites, setFavorites }) {
     <div className="card table-wrap exams-table">
       <div className="exams-table-scroll" role="region" aria-label="자격증 접수 일정" tabIndex={0}>
         <table aria-label="자격증 일정">
-          <thead><tr>{["자격증명", "원서접수 기간", "시험일", "합격 발표일"].map(label =>
-            <th key={label} scope="col" colSpan={label === "원서접수 기간" ? 2 : 1}>{label}</th>)}</tr></thead>
-          <tbody>{pageRows.map(exam => {
-            const parts = exam.name.match(/^(.+) · (.+) · (필기|실기) 원서접수$/);
-            const monthUrl = exam.date ? `#calendar?date=${exam.date}` : null;
-            return <tr key={exam.id} className={monthUrl ? "exam-linked-row" : undefined}
-              onClick={event => {
-                if (monthUrl && !event.target.closest("a, button")) window.location.hash = monthUrl;
-              }}>
-              <td><div className="exam-name">
-                <button className="bookmark" aria-label={exam.name + " 관심 등록"} aria-pressed={isFavorite(exam)}
-                  onClick={() => toggle(exam)}>{isFavorite(exam) ? "★" : "☆"}</button>
-                <div><strong>{monthUrl
-                  ? <a href={monthUrl} aria-label={exam.name + " 월간 캘린더에서 보기"}>{parts ? parts[1] : exam.name}</a>
-                  : parts ? parts[1] : exam.name}</strong>
-                  {parts && <small>{parts[2]} · {parts[3]}</small>}
+          <thead><tr>{["자격증명", "원서접수 기간", "시험일", "합격자 발표일", "관리"].map(label => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+          <tbody>{pageRows.map(exam => <tr key={exam.id} className="exam-linked-row" onClick={event => {
+            if (exam.date && !event.target.closest("a, button")) window.location.hash = `#calendar?date=${exam.date}`;
+          }}>
+            <td><div className="exam-name">
+              <button className="bookmark" aria-label={`${exam.name} 관심 등록`} aria-pressed={isFavorite(exam)} onClick={() => toggle(exam)}>{isFavorite(exam) ? "★" : "☆"}</button>
+              <ExamTitle name={exam.name} />
+            </div></td>
+            <td>
+              <div className="schedule-date">
+                <div className="schedule-date-heading">
+                  <span className={exam.end ? "deadline-label" : "muted"}>{exam.start && exam.end ? "접수 기간" : exam.end ? "접수 마감" : "접수 시작"}</span>
+                  <span className="pill">{dDay(exam.date, today)}</span>
                 </div>
-              </div></td>
-              <td className="exam-countdown"><span className="pill">{dDay(exam.date, today)}</span></td>
-              <td><div className="schedule-date">
-                <ScheduleDates dates={{ start: exam.start, end: exam.end }} />
-                {(!exam.start || !exam.end) && <span>{exam.end ? "마감" : "시작"}</span>}
-              </div></td>
-              <td><ScheduleDates dates={exam.examDates} /></td>
-              <td><ScheduleDates dates={exam.resultDates} /></td>
-            </tr>;
-          })}</tbody>
+                <div>
+                  {exam.start && exam.end && <><time dateTime={exam.start}>{exam.start}</time> ~ </>}
+                  {exam.date ? <time dateTime={exam.date}>{exam.date}</time> : "미등록"}
+                </div>
+              </div>
+            </td>
+            <td><ScheduleDates dates={exam.examDates} /></td>
+            <td><ScheduleDates dates={exam.resultDates} /></td>
+            <td><a className="soft" href={`#calendar?date=${exam.date}`}>Open Calendar</a></td>
+          </tr>)}</tbody>
         </table>
       </div>
-      <footer><span>{shown.length ? `총 ${shown.length}건 · 관심 ${interest.length}건` : emptyMessage}</span></footer>
+      {!shown.length && emptyMessage && <footer><span>{emptyMessage}</span></footer>}
     </div>
     {pageCount > 1 && <nav className="exam-pagination" aria-label="자격증 일정 페이지">
       <button className="page-arrow" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>‹</button>

@@ -17,6 +17,9 @@ const instructions = [
   "Changing when existing tasks happen is a move_tasks operation. Preserve their identities and keep unrelated items in place. Recreating an item destroys its history and linked data.",
   "Tool results are authoritative. A rolledBack error discards every staged change in this request; correct the call using the original week. Never claim to have changed the list through a text-only response.",
   "Respond concisely in the user's language, in plain text. Refer to titles and weekdays, not IDs, internal tools or JSON.",
+  "For summaries and Trends card explanations, unless the user requests another format, start with one short takeaway sentence. Then put each detail on its own line as '• short label — detail'. Use 2–4 points when possible, covering all requested items. Skip headings, Markdown, greetings and closing offers.",
+  "For assignments, lead with the remaining count and nearest pending deadline when known. List pending work first by due date, using Seoul time. For a project, explain what it does, its main features and a concrete use case supported by the source.",
+  "For chart requests, give a brief insight using the available data. The chat UI handles visualization. Skip ASCII charts and drawing instructions.",
 ].join("\n");
 
 const string = { type: "STRING" };
