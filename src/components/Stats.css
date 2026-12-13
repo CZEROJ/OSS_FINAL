@@ -1,4 +1,4 @@
-.stats-heading { flex-wrap: wrap; }
+.stats-heading { flex-wrap: wrap; row-gap: var(--space-3); }
 .study-summary { display:grid; grid-template-columns:minmax(145px, 1fr) minmax(0, 3fr); align-items:center; gap:20px; padding:14px 16px; margin-top:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); }
 .planner-view .study-summary h2 { font-size:15px; }
 .study-metrics { display:grid; gap:4px; margin:8px 0 0; }
@@ -18,7 +18,7 @@
   .study-summary { grid-template-columns:minmax(0,1fr); gap:10px; }
   .study-history { border-left:0; border-top:1px solid var(--border); padding-inline:0; }
 }
-.stats-period { display: grid; min-width: 132px; padding-block: var(--space-1); text-align: center; }
+.stats-period { display: grid; min-width: 132px; line-height: 1.4; text-align: center; }
 .stats-period span { color: var(--muted); font-size: 13px; }
 
 .planner-view .metrics { padding-block:12px; margin-bottom:12px; }
