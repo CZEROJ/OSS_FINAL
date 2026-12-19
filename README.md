@@ -2,7 +2,7 @@
 
 **Open Source Studio · 2026년 2학기 01분반 · 장시영, 송현근**
 
-[서비스 열기](https://ossfinal-five.vercel.app/) · [팀 저장소](https://github.com/CZEROJ/OSS_FINAL) · [원본 오픈소스](https://github.com/muhdabbasworks/todos-app-react)
+[서비스 열기](https://oss-final-rosy.vercel.app/) · [팀 저장소](https://github.com/CZEROJ/OSS_FINAL) · [원본 오픈소스](https://github.com/muhdabbasworks/todos-app-react)
 
 Twodolist는 과제와 자격증 시험을 함께 준비하는 대학생을 위한 학습 플래너입니다. **All**에서 할 일을 모으고, **Weekly**에서 요일을 정한 뒤, **Today**에서 오늘 쓸 시간을 배정합니다. 학습을 마치면 **Statistics**에서 계획을 얼마나 실행했는지 확인할 수 있습니다.
 
@@ -116,7 +116,7 @@ npm run dev
 | `npm run build` | 배포용 정적 파일을 `dist/`에 생성 |
 | `npm run preview` | 빌드 결과를 로컬에서 확인 |
 
-[Vercel 배포 주소](https://ossfinal-five.vercel.app/)에서 서비스를 확인할 수 있습니다. 별도 배포 시 Vercel 프로젝트에 필요한 서버 환경 변수를 등록합니다. `dist/`만 정적 호스팅하면 `/api` 기능은 동작하지 않습니다.
+[Vercel 배포 주소](https://oss-final-rosy.vercel.app/)에서 서비스를 확인할 수 있습니다. 별도 배포 시 Vercel 프로젝트에 필요한 서버 환경 변수를 등록합니다. `dist/`만 정적 호스팅하면 `/api` 기능은 동작하지 않습니다.
 
 ## 팀원과 개발 기록
 
